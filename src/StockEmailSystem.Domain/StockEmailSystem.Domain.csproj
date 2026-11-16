@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- TargetFramework, ImplicitUsings, Nullable, and TreatWarningsAsErrors are inherited from Directory.Build.props. -->
+  <!-- Zero external package dependencies per Architectural Guardrails. -->
+</Project>

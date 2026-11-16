@@ -1,0 +1,15 @@
+﻿{
+    "ticker":  "NVDA",
+    "name":  "NVIDIA",
+    "rank":  1,
+    "mentions_24h":  389,
+    "upvotes_24h":  2497,
+    "rank_24h_ago":  1,
+    "mentions_24h_ago":  1477,
+    "mention_change_pct":  -73.66,
+    "rank_change":  0,
+    "engagement_ratio":  6.42,
+    "sentiment_signal":  "BEARISH",
+    "source":  "all-stocks",
+    "scraped_at":  "2026-11-14T20:21:26.862219+00:00"
+}

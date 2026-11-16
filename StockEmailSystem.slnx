@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StockEmailSystem.Api/StockEmailSystem.Api.csproj" />
+    <Project Path="src/StockEmailSystem.Domain/StockEmailSystem.Domain.csproj" />
+    <Project Path="src/StockEmailSystem.Infrastructure/StockEmailSystem.Infrastructure.csproj" />
+    <Project Path="src/StockEmailSystem.DBAccessor/StockEmailSystem.DBAccessor.csproj" />
+    <Project Path="src/StockEmailSystem.Scheduler/StockEmailSystem.Scheduler.csproj" />
+    <Project Path="src/StockEmailSystem.DataService/StockEmailSystem.DataService.csproj" />
+    <Project Path="src/StockEmailSystem.DataBuilder/StockEmailSystem.DataBuilder.csproj" />
+    <Project Path="src/StockEmailSystem.EmailFactory/StockEmailSystem.EmailFactory.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StockEmailSystem.UnitTests/StockEmailSystem.UnitTests.csproj" />
+  </Folder>
+</Solution>

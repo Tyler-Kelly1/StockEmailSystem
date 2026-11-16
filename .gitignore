@@ -1,0 +1,40 @@
+# Environment & Secret Files
+.env
+.env.*
+*.env
+!.env.example
+APIKEYS.txt
+*apikey*.txt
+*api_key*.txt
+*api-key*.txt
+*keys*.txt
+secrets.json
+**/appsettings.test.json
+**/appsettings.production.json
+**/appsettings.Test.json
+**/appsettings.Production.json
+
+# .NET / Visual Studio / Rider Build Outputs
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+[Tt]est[Rr]esult*/
+*.user
+*.rsuser
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+*.eml
+emails/
+
+# OS Metadata
+.DS_Store
+Thumbs.db
