@@ -1,0 +1,160 @@
+name: Manual Deploy to Production EC2
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "GHCR image tag to deploy (default: latest, or e.g. sha-a76a481 for rollback)"
+        required: true
+        default: "latest"
+        type: string
+      job_worker_replicas:
+        description: "Optional JobWorker replica count override (leave blank to use EC2 .env value)"
+        required: false
+        default: ""
+        type: string
+      run_backup_before_deploy:
+        description: "Run pg-backup-s3.sh before deploying (skipped automatically if Postgres is stopped)"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: deploy-production-ec2
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to EC2 (Single-Host V3)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+
+    steps:
+      - name: Validate workflow inputs and required secrets
+        env:
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
+          INPUT_REPLICAS: ${{ inputs.job_worker_replicas }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          EC2_SSH_PORT: ${{ secrets.EC2_SSH_PORT }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${EC2_HOST}" ]]; then
+            echo "ERROR: Required secret EC2_HOST is not set." >&2
+            exit 1
+          fi
+
+          if [[ -z "${EC2_SSH_PRIVATE_KEY}" ]]; then
+            echo "ERROR: Required secret EC2_SSH_PRIVATE_KEY is not set." >&2
+            exit 1
+          fi
+
+          if [[ ! "${INPUT_IMAGE_TAG}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "ERROR: Invalid image_tag '${INPUT_IMAGE_TAG}'. Allowed characters: letters, digits, '.', '_', '-'." >&2
+            exit 1
+          fi
+
+          if [[ -n "${INPUT_REPLICAS}" && ! "${INPUT_REPLICAS}" =~ ^[1-9][0-9]?$ ]]; then
+            echo "ERROR: Invalid job_worker_replicas '${INPUT_REPLICAS}'. Must be an integer between 1 and 99." >&2
+            exit 1
+          fi
+
+          if [[ -n "${EC2_SSH_PORT}" && ! "${EC2_SSH_PORT}" =~ ^[0-9]+$ ]]; then
+            echo "ERROR: Invalid EC2_SSH_PORT '${EC2_SSH_PORT}'." >&2
+            exit 1
+          fi
+
+          echo "Inputs validated: image_tag=${INPUT_IMAGE_TAG}, replicas=${INPUT_REPLICAS:-<from .env>}"
+
+      - name: Deploy latest StockEmailSystem V3 stack over SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_PORT: ${{ secrets.EC2_SSH_PORT }}
+          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          EC2_SSH_HOST_KEY: ${{ secrets.EC2_SSH_HOST_KEY }}
+          DEPLOY_DIR: ${{ secrets.EC2_DEPLOY_DIR }}
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
+          INPUT_REPLICAS: ${{ inputs.job_worker_replicas }}
+          RUN_BACKUP: ${{ inputs.run_backup_before_deploy }}
+        run: |
+          set -euo pipefail
+
+          SSH_USER="${EC2_USER:-ec2-user}"
+          SSH_PORT="${EC2_SSH_PORT:-22}"
+          APP_DIR="${DEPLOY_DIR:-/opt/stock-email-system}"
+
+          SSH_DIR="$(mktemp -d)"
+          KEY_FILE="${SSH_DIR}/deploy_key"
+          KNOWN_HOSTS="${SSH_DIR}/known_hosts"
+
+          cleanup() {
+            rm -rf "${SSH_DIR}"
+          }
+          trap cleanup EXIT
+
+          # Normalize CRLF and ensure trailing newline so OpenSSH never fails with "error in libcrypto"
+          printf '%s\n' "${EC2_SSH_PRIVATE_KEY}" | tr -d '\r' > "${KEY_FILE}"
+          chmod 600 "${KEY_FILE}"
+
+          if [[ -n "${EC2_SSH_HOST_KEY}" ]]; then
+            printf '%s\n' "${EC2_SSH_HOST_KEY}" | tr -d '\r' > "${KNOWN_HOSTS}"
+          else
+            ssh-keyscan -T 15 -p "${SSH_PORT}" -H "${EC2_HOST}" > "${KNOWN_HOSTS}" 2>/dev/null || true
+          fi
+
+          if [[ ! -s "${KNOWN_HOSTS}" ]]; then
+            echo "ERROR: Could not retrieve SSH host key from ${EC2_HOST}:${SSH_PORT}. Verify EC2_HOST is running and port ${SSH_PORT} is reachable from GitHub Actions." >&2
+            exit 1
+          fi
+          chmod 600 "${KNOWN_HOSTS}"
+
+          echo "Connecting to ${SSH_USER}@${EC2_HOST}:${SSH_PORT} (dir: ${APP_DIR})..."
+
+          ssh -i "${KEY_FILE}" \
+              -p "${SSH_PORT}" \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="${KNOWN_HOSTS}" \
+              -o BatchMode=yes \
+              -o ConnectTimeout=20 \
+              "${SSH_USER}@${EC2_HOST}" \
+              bash -s -- "${APP_DIR}" "${INPUT_IMAGE_TAG}" "${INPUT_REPLICAS}" "${RUN_BACKUP}" <<'REMOTE_EOF'
+          set -euo pipefail
+
+          APP_DIR="$1"
+          DEPLOY_IMAGE_TAG="$2"
+          DEPLOY_REPLICAS="$3"
+          RUN_BACKUP="$4"
+
+          cd "${APP_DIR}"
+
+          if [[ "${RUN_BACKUP}" == "true" ]]; then
+            if docker ps --format '{{.Names}}' | grep -qx 'stock_email_prod_postgres'; then
+              echo "[remote] Running pre-deploy PostgreSQL S3 backup..."
+              ./deploy/ec2/pg-backup-s3.sh
+            else
+              echo "[remote] Skipping pre-deploy backup (stock_email_prod_postgres is not running)."
+            fi
+          fi
+
+          export IMAGE_TAG="${DEPLOY_IMAGE_TAG}"
+          if [[ -n "${DEPLOY_REPLICAS}" ]]; then
+            export JOB_WORKER_REPLICAS="${DEPLOY_REPLICAS}"
+          fi
+
+          echo "[remote] Running deploy-single.sh (IMAGE_TAG=${IMAGE_TAG}, JOB_WORKER_REPLICAS=${JOB_WORKER_REPLICAS:-<from .env>})..."
+          ./deploy/ec2/deploy-single.sh
+
+          echo "[remote] Running post-deploy health verification..."
+          curl -fsS http://127.0.0.1/api/health
+          echo ""
+          curl -fsS http://127.0.0.1:5100/health
+          echo ""
+          echo "[remote] Post-deploy health checks passed!"
+          REMOTE_EOF
