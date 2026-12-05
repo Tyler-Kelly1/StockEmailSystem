@@ -27,13 +27,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\StockEmailSystem.Api\StockEmailSystem.Api.csproj" />
     <ProjectReference Include="..\..\src\StockEmailSystem.Domain\StockEmailSystem.Domain.csproj" />
     <ProjectReference Include="..\..\src\StockEmailSystem.Infrastructure\StockEmailSystem.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\StockEmailSystem.DBAccessor\StockEmailSystem.DBAccessor.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.UserConfig\StockEmailSystem.UserConfig.csproj" />
     <ProjectReference Include="..\..\src\StockEmailSystem.DataService\StockEmailSystem.DataService.csproj" />
     <ProjectReference Include="..\..\src\StockEmailSystem.DataBuilder\StockEmailSystem.DataBuilder.csproj" />
     <ProjectReference Include="..\..\src\StockEmailSystem.EmailFactory\StockEmailSystem.EmailFactory.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.EmailDelivery\StockEmailSystem.EmailDelivery.csproj" />
     <ProjectReference Include="..\..\src\StockEmailSystem.Scheduler\StockEmailSystem.Scheduler.csproj" />
   </ItemGroup>
 

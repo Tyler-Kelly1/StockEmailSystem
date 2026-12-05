@@ -5,13 +5,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWSSDK.SimpleEmailV2" />
     <PackageReference Include="Hangfire.Core" />
     <PackageReference Include="Newtonsoft.Json" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\StockEmailSystem.Domain\StockEmailSystem.Domain.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.DataService\StockEmailSystem.DataService.csproj" />
   </ItemGroup>
 
 </Project>

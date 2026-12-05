@@ -14,6 +14,12 @@ public sealed class UserJob
     /// </summary>
     public string TriggerTimeStamp { get; set; } = string.Empty;
 
+    public string? DisplayName { get; set; }
+
+    public bool IsEnabled { get; set; } = true;
+
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+
     public User User { get; set; } = null!;
 
     public ICollection<UserSelectedService> SelectedServices { get; set; } = new List<UserSelectedService>();

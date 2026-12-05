@@ -21,6 +21,7 @@ public sealed class UserRepository : IUserRepository
 
     public async Task<User?> GetByUuidAsync(Guid uuid, CancellationToken cancellationToken = default) =>
         await _dbContext.Users
+            .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Uuid == uuid, cancellationToken);
 
     public async Task<User?> GetByUserNameAsync(string userName, CancellationToken cancellationToken = default) =>

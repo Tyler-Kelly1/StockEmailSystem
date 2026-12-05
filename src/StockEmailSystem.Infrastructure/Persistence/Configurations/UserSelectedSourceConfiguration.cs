@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using StockEmailSystem.Domain.Common;
 using StockEmailSystem.Domain.Entities;
 
 namespace StockEmailSystem.Infrastructure.Persistence.Configurations;
@@ -40,35 +39,5 @@ public sealed class UserSelectedSourceConfiguration : IEntityTypeConfiguration<U
             .WithMany(d => d.SelectedByUsers)
             .HasForeignKey(s => s.DataSource)
             .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasData(
-            new UserSelectedSource
-            {
-                Uuid = V2SeedIds.TylerUserUuid,
-                JobId = V2SeedIds.TylerMorningJobId,
-                Service = "NVDA_TICKER",
-                DataSource = DataSourceIds.Databento
-            },
-            new UserSelectedSource
-            {
-                Uuid = V2SeedIds.TylerUserUuid,
-                JobId = V2SeedIds.TylerMorningJobId,
-                Service = "NVDA_TICKER",
-                DataSource = DataSourceIds.ApifySentiment
-            },
-            new UserSelectedSource
-            {
-                Uuid = V2SeedIds.TylerUserUuid,
-                JobId = V2SeedIds.TylerMorningJobId,
-                Service = "MSFT_TICKER",
-                DataSource = DataSourceIds.Databento
-            },
-            new UserSelectedSource
-            {
-                Uuid = V2SeedIds.TylerUserUuid,
-                JobId = V2SeedIds.TylerMorningJobId,
-                Service = "TEST_MOCK",
-                DataSource = DataSourceIds.ArbitraryDataClient
-            });
     }
 }

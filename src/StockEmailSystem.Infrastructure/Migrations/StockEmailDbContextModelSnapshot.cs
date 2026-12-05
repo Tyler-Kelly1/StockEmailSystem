@@ -22,6 +22,242 @@ namespace StockEmailSystem.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("data_protection_keys", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("RoleNameIndex");
+
+                    b.ToTable("AspNetRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetRoleClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.Property<string>("LoginProvider")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProviderKey")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProviderDisplayName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("LoginProvider", "ProviderKey");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserLogins", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetUserRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LoginProvider")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "LoginProvider", "Name");
+
+                    b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.CombinationCacheEntry", b =>
+                {
+                    b.Property<string>("Service")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service");
+
+                    b.Property<string>("CanonicalSourcesKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("canonical_sources_key");
+
+                    b.Property<DateOnly>("EtDate")
+                        .HasColumnType("date")
+                        .HasColumnName("et_date");
+
+                    b.Property<string>("TimeSlot")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("time_slot");
+
+                    b.Property<string>("PromptHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("prompt_hash");
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<bool>("IsDegraded")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_degraded");
+
+                    b.Property<DateTimeOffset?>("LockedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until_utc");
+
+                    b.Property<string>("OwnerWorkerId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_worker_id");
+
+                    b.Property<string>("ReportJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("report_json");
+
+                    b.Property<DateTimeOffset?>("RetryAfterUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retry_after_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Service", "CanonicalSourcesKey", "EtDate", "TimeSlot", "PromptHash");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_data_combination_cache_expires_at");
+
+                    b.HasIndex("LockedUntilUtc")
+                        .HasDatabaseName("IX_data_combination_cache_pending_lease")
+                        .HasFilter("status = 'PENDING'");
+
+                    b.ToTable("data_combination_cache", (string)null);
+                });
+
             modelBuilder.Entity("StockEmailSystem.Domain.Entities.DataSourceInfo", b =>
                 {
                     b.Property<string>("DataSource")
@@ -53,24 +289,473 @@ namespace StockEmailSystem.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("StockEmailSystem.Domain.Entities.ServiceCatalogItem", b =>
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.EmailQueueItem", b =>
+                {
+                    b.Property<Guid>("QueueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("queue_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("EtDate")
+                        .HasColumnType("date")
+                        .HasColumnName("et_date");
+
+                    b.Property<bool>("IsDegraded")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_degraded");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("RawMime")
+                        .HasColumnType("text")
+                        .HasColumnName("raw_mime");
+
+                    b.Property<string>("RecipientEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("recipient_email");
+
+                    b.Property<DateTimeOffset>("ReleaseAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("release_at_utc");
+
+                    b.Property<DateTimeOffset?>("ReleaseGraceUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("release_grace_until_utc");
+
+                    b.Property<int>("RetryCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("retry_count");
+
+                    b.Property<DateTimeOffset?>("SentAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at_utc");
+
+                    b.Property<int>("ServiceCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("service_count");
+
+                    b.Property<string>("SesMessageId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("ses_message_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("subject");
+
+                    b.Property<string>("TimeSlot")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("time_slot");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UserUuid")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_uuid");
+
+                    b.HasKey("QueueId");
+
+                    b.HasAlternateKey("JobId", "EtDate", "TimeSlot")
+                        .HasName("UQ_email_queue_job_slot");
+
+                    b.HasIndex("SentAtUtc")
+                        .HasDatabaseName("IX_email_queue_sent_cleanup")
+                        .HasFilter("status = 'SENT' AND raw_mime IS NOT NULL");
+
+                    b.HasIndex("Status", "ReleaseAtUtc")
+                        .HasDatabaseName("IX_email_queue_release_window");
+
+                    b.HasIndex("UserUuid", "SentAtUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_email_queue_user_sent");
+
+                    b.ToTable("email_queue", (string)null);
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.InFlightWebhookRun", b =>
+                {
+                    b.Property<string>("RunId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("run_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("DataSourceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("data_source_id");
+
+                    b.Property<string>("DefaultDatasetId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("default_dataset_id");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateOnly>("EtDate")
+                        .HasColumnType("date")
+                        .HasColumnName("et_date");
+
+                    b.Property<string>("ServicesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("services_json");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TimeSlot")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("time_slot");
+
+                    b.Property<DateTimeOffset>("TimeoutAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("timeout_at_utc");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("RunId");
+
+                    b.HasIndex("TimeoutAtUtc")
+                        .HasDatabaseName("IX_in_flight_webhook_runs_timeout")
+                        .HasFilter("status = 'AWAITING_WEBHOOK'");
+
+                    b.HasIndex("DataSourceId", "EtDate", "TimeSlot", "Status")
+                        .HasDatabaseName("IX_in_flight_webhook_runs_slot_lookup");
+
+                    b.ToTable("in_flight_webhook_runs", (string)null);
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.PublicDataSourceCatalog", b =>
+                {
+                    b.Property<string>("DataSource")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("data_source");
+
+                    b.Property<string>("BadgeLabel")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("badge_label");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("DataSource");
+
+                    b.ToTable("public_datasources", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            DataSource = "Databento",
+                            BadgeLabel = "Market Data",
+                            Description = "Official US equities daily OHLCV market pricing and volume bars.",
+                            DisplayName = "Databento Market Prices",
+                            IsActive = true,
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            DataSource = "ApifySentiment",
+                            BadgeLabel = "Sentiment",
+                            Description = "Aggregated news and social sentiment intelligence for supported tickers.",
+                            DisplayName = "Apify Stock Sentiment",
+                            IsActive = true,
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            DataSource = "ArbitraryDataClient",
+                            BadgeLabel = "Mock",
+                            Description = "Deterministic mock payload for end-to-end verification and preview testing.",
+                            DisplayName = "Test Mock Source",
+                            IsActive = true,
+                            SortOrder = 99
+                        });
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.PublicServiceCatalog", b =>
                 {
                     b.Property<string>("Service")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("service");
 
-                    b.Property<bool>("AcceptsApifySentiment")
-                        .HasColumnType("boolean")
-                        .HasColumnName("acceptsApifySentiment");
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("category");
 
-                    b.Property<bool>("AcceptsArbitraryDataClient")
-                        .HasColumnType("boolean")
-                        .HasColumnName("acceptsArbitraryDataClient");
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("description");
 
-                    b.Property<bool>("AcceptsDatabento")
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
-                        .HasColumnName("acceptsDatabento");
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Service");
+
+                    b.ToTable("public_services", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Service = "NVDA_TICKER",
+                            Category = "Equities",
+                            Description = "Daily price action, volume, and market sentiment digest for NVIDIA Corporation.",
+                            DisplayName = "NVIDIA (NVDA)",
+                            IsActive = true,
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Service = "MSFT_TICKER",
+                            Category = "Equities",
+                            Description = "Daily price action, volume, and market sentiment digest for Microsoft Corporation.",
+                            DisplayName = "Microsoft (MSFT)",
+                            IsActive = true,
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Service = "TEST_MOCK",
+                            Category = "Testing",
+                            Description = "Deterministic mock market source for pipeline and email preview verification.",
+                            DisplayName = "Test Mock Digest",
+                            IsActive = true,
+                            SortOrder = 99
+                        });
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.RawDataCacheEntry", b =>
+                {
+                    b.Property<string>("DataSource")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("data_source");
+
+                    b.Property<string>("Service")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service");
+
+                    b.Property<DateOnly>("EtDate")
+                        .HasColumnType("date")
+                        .HasColumnName("et_date");
+
+                    b.Property<string>("TimeSlot")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("time_slot");
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<DateTimeOffset?>("LockedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until_utc");
+
+                    b.Property<string>("OwnerWorkerId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_worker_id");
+
+                    b.Property<string>("PayloadJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload_json");
+
+                    b.Property<DateTimeOffset?>("RetryAfterUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retry_after_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("DataSource", "Service", "EtDate", "TimeSlot");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_raw_data_cache_expires_at");
+
+                    b.HasIndex("LockedUntilUtc")
+                        .HasDatabaseName("IX_raw_data_cache_pending_lease")
+                        .HasFilter("status = 'PENDING'");
+
+                    b.ToTable("raw_data_cache", (string)null);
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.ServiceAllowedSource", b =>
+                {
+                    b.Property<string>("Service")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service");
+
+                    b.Property<string>("DataSource")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("data_source");
+
+                    b.HasKey("Service", "DataSource");
+
+                    b.HasIndex("DataSource");
+
+                    b.ToTable("service_allowed_sources", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Service = "NVDA_TICKER",
+                            DataSource = "Databento"
+                        },
+                        new
+                        {
+                            Service = "NVDA_TICKER",
+                            DataSource = "ApifySentiment"
+                        },
+                        new
+                        {
+                            Service = "NVDA_TICKER",
+                            DataSource = "ArbitraryDataClient"
+                        },
+                        new
+                        {
+                            Service = "MSFT_TICKER",
+                            DataSource = "Databento"
+                        },
+                        new
+                        {
+                            Service = "MSFT_TICKER",
+                            DataSource = "ApifySentiment"
+                        },
+                        new
+                        {
+                            Service = "MSFT_TICKER",
+                            DataSource = "ArbitraryDataClient"
+                        },
+                        new
+                        {
+                            Service = "TEST_MOCK",
+                            DataSource = "ArbitraryDataClient"
+                        });
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.ServiceCatalogItem", b =>
+                {
+                    b.Property<string>("Service")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service");
 
                     b.HasKey("Service");
 
@@ -79,24 +764,15 @@ namespace StockEmailSystem.Infrastructure.Migrations
                     b.HasData(
                         new
                         {
-                            Service = "NVDA_TICKER",
-                            AcceptsApifySentiment = true,
-                            AcceptsArbitraryDataClient = true,
-                            AcceptsDatabento = true
+                            Service = "NVDA_TICKER"
                         },
                         new
                         {
-                            Service = "MSFT_TICKER",
-                            AcceptsApifySentiment = true,
-                            AcceptsArbitraryDataClient = true,
-                            AcceptsDatabento = true
+                            Service = "MSFT_TICKER"
                         },
                         new
                         {
-                            Service = "TEST_MOCK",
-                            AcceptsApifySentiment = false,
-                            AcceptsArbitraryDataClient = true,
-                            AcceptsDatabento = false
+                            Service = "TEST_MOCK"
                         });
                 });
 
@@ -106,11 +782,25 @@ namespace StockEmailSystem.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("uuid");
 
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)")
                         .HasColumnName("email");
+
+                    b.Property<string>("SubscriptionPlan")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Free")
+                        .HasColumnName("subscription_plan");
 
                     b.Property<string>("UserName")
                         .IsRequired()
@@ -121,14 +811,6 @@ namespace StockEmailSystem.Infrastructure.Migrations
                     b.HasKey("Uuid");
 
                     b.ToTable("users", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            Email = "tyler.s.kelly1010@gmail.com",
-                            UserName = "Tyler"
-                        });
                 });
 
             modelBuilder.Entity("StockEmailSystem.Domain.Entities.UserJob", b =>
@@ -137,11 +819,28 @@ namespace StockEmailSystem.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("jobId");
 
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_enabled");
+
                     b.Property<string>("TriggerTimeStamp")
                         .IsRequired()
                         .HasMaxLength(5)
                         .HasColumnType("character varying(5)")
                         .HasColumnName("triggerTimeStamp");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<Guid>("Uuid")
                         .HasColumnType("uuid")
@@ -151,18 +850,13 @@ namespace StockEmailSystem.Infrastructure.Migrations
 
                     b.HasIndex("TriggerTimeStamp");
 
+                    b.HasIndex("IsEnabled", "TriggerTimeStamp")
+                        .HasDatabaseName("IX_users_jobs_enabled_slot");
+
                     b.HasIndex("Uuid", "JobId")
                         .IsUnique();
 
                     b.ToTable("users_jobs", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            TriggerTimeStamp = "08:00",
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111")
-                        });
                 });
 
             modelBuilder.Entity("StockEmailSystem.Domain.Entities.UserSelectedService", b =>
@@ -180,31 +874,17 @@ namespace StockEmailSystem.Infrastructure.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("service");
 
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("display_order");
+
                     b.HasKey("Uuid", "JobId", "Service");
 
                     b.HasIndex("Service");
 
                     b.ToTable("user_selected_services", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Service = "NVDA_TICKER"
-                        },
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Service = "MSFT_TICKER"
-                        },
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Service = "TEST_MOCK"
-                        });
                 });
 
             modelBuilder.Entity("StockEmailSystem.Domain.Entities.UserSelectedSource", b =>
@@ -232,36 +912,238 @@ namespace StockEmailSystem.Infrastructure.Migrations
                     b.HasIndex("DataSource");
 
                     b.ToTable("user_selected_sources", (string)null);
+                });
 
-                    b.HasData(
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Service = "NVDA_TICKER",
-                            DataSource = "Databento"
-                        },
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Service = "NVDA_TICKER",
-                            DataSource = "ApifySentiment"
-                        },
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Service = "MSFT_TICKER",
-                            DataSource = "Databento"
-                        },
-                        new
-                        {
-                            Uuid = new Guid("11111111-1111-1111-1111-111111111111"),
-                            JobId = new Guid("22222222-2222-2222-2222-222222222222"),
-                            Service = "TEST_MOCK",
-                            DataSource = "ArbitraryDataClient"
-                        });
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.WebhookJobWaiter", b =>
+                {
+                    b.Property<Guid>("WaiterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("waiter_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("EtDate")
+                        .HasColumnType("date")
+                        .HasColumnName("et_date");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<bool>("ReleaseImmediately")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("release_immediately");
+
+                    b.Property<string>("RunId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("TimeSlot")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("time_slot");
+
+                    b.HasKey("WaiterId");
+
+                    b.HasIndex("JobId", "EtDate", "TimeSlot", "CorrelationId")
+                        .HasDatabaseName("IX_webhook_job_waiters_job_lookup");
+
+                    b.HasIndex("RunId", "JobId", "EtDate", "TimeSlot", "CorrelationId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_webhook_job_waiters_run_job");
+
+                    b.ToTable("webhook_job_waiters", (string)null);
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Infrastructure.Identity.ApplicationUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AccessFailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("LockoutEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NormalizedUserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedEmail")
+                        .HasDatabaseName("EmailIndex");
+
+                    b.HasIndex("NormalizedUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UserNameIndex");
+
+                    b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.HasOne("StockEmailSystem.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.HasOne("StockEmailSystem.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StockEmailSystem.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("StockEmailSystem.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.EmailQueueItem", b =>
+                {
+                    b.HasOne("StockEmailSystem.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserUuid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.PublicDataSourceCatalog", b =>
+                {
+                    b.HasOne("StockEmailSystem.Domain.Entities.DataSourceInfo", "DataSourceInfo")
+                        .WithOne("PublicCatalog")
+                        .HasForeignKey("StockEmailSystem.Domain.Entities.PublicDataSourceCatalog", "DataSource")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DataSourceInfo");
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.PublicServiceCatalog", b =>
+                {
+                    b.HasOne("StockEmailSystem.Domain.Entities.ServiceCatalogItem", "ServiceCatalogItem")
+                        .WithOne("PublicCatalog")
+                        .HasForeignKey("StockEmailSystem.Domain.Entities.PublicServiceCatalog", "Service")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ServiceCatalogItem");
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.ServiceAllowedSource", b =>
+                {
+                    b.HasOne("StockEmailSystem.Domain.Entities.DataSourceInfo", "DataSourceInfo")
+                        .WithMany("AllowedForServices")
+                        .HasForeignKey("DataSource")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StockEmailSystem.Domain.Entities.ServiceCatalogItem", "ServiceCatalogItem")
+                        .WithMany("AllowedSources")
+                        .HasForeignKey("Service")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DataSourceInfo");
+
+                    b.Navigation("ServiceCatalogItem");
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.User", b =>
+                {
+                    b.HasOne("StockEmailSystem.Infrastructure.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("StockEmailSystem.Domain.Entities.User", "Uuid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_users_AspNetUsers_uuid");
                 });
 
             modelBuilder.Entity("StockEmailSystem.Domain.Entities.UserJob", b =>
@@ -314,13 +1196,37 @@ namespace StockEmailSystem.Infrastructure.Migrations
                     b.Navigation("SelectedService");
                 });
 
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.WebhookJobWaiter", b =>
+                {
+                    b.HasOne("StockEmailSystem.Domain.Entities.InFlightWebhookRun", "WebhookRun")
+                        .WithMany("Waiters")
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WebhookRun");
+                });
+
             modelBuilder.Entity("StockEmailSystem.Domain.Entities.DataSourceInfo", b =>
                 {
+                    b.Navigation("AllowedForServices");
+
+                    b.Navigation("PublicCatalog");
+
                     b.Navigation("SelectedByUsers");
+                });
+
+            modelBuilder.Entity("StockEmailSystem.Domain.Entities.InFlightWebhookRun", b =>
+                {
+                    b.Navigation("Waiters");
                 });
 
             modelBuilder.Entity("StockEmailSystem.Domain.Entities.ServiceCatalogItem", b =>
                 {
+                    b.Navigation("AllowedSources");
+
+                    b.Navigation("PublicCatalog");
+
                     b.Navigation("SelectedByUsers");
                 });
 

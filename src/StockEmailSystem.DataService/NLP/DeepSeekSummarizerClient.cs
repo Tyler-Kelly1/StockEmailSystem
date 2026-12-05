@@ -38,12 +38,29 @@ public sealed class DeepSeekSummarizerClient : IDeepSeekSummarizerClient
         _logger = logger;
     }
 
+    public Task<ModularLlmReport> SummarizeCombinationAsync(
+        ServiceName service,
+        DateOnly etDate,
+        TriggerTimeSlot timeSlot,
+        IReadOnlyList<DataSourceRawPayload> rawPayloads,
+        IReadOnlyList<DataSourceMetadata> selectedSourceMetadata,
+        CancellationToken cancellationToken = default) =>
+        SummarizeCombinationAsync(
+            service,
+            etDate,
+            timeSlot,
+            rawPayloads,
+            selectedSourceMetadata,
+            unavailableSources: null,
+            cancellationToken);
+
     public async Task<ModularLlmReport> SummarizeCombinationAsync(
         ServiceName service,
         DateOnly etDate,
         TriggerTimeSlot timeSlot,
         IReadOnlyList<DataSourceRawPayload> rawPayloads,
         IReadOnlyList<DataSourceMetadata> selectedSourceMetadata,
+        IReadOnlyList<string>? unavailableSources,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_apiKeys.DeepSeek))
@@ -67,14 +84,28 @@ public sealed class DeepSeekSummarizerClient : IDeepSeekSummarizerClient
             sourceEnvelope[payload.DataSourceId] = doc.RootElement.Clone();
         }
 
-        var userPayloadJson = JsonSerializer.Serialize(new
-        {
-            service = service.Value,
-            etDate = etDate.ToString("yyyy-MM-dd"),
-            etTimeSlot = timeSlot.Value,
-            selectedSources = selectedSourceMetadata.Select(m => m.DataSourceId).OrderBy(s => s, StringComparer.OrdinalIgnoreCase),
-            payloads = sourceEnvelope
-        });
+        var userPayloadJson = unavailableSources is { Count: > 0 }
+            ? JsonSerializer.Serialize(new
+            {
+                service = service.Value,
+                etDate = etDate.ToString("yyyy-MM-dd"),
+                etTimeSlot = timeSlot.Value,
+                selectedSources = selectedSourceMetadata.Select(m => m.DataSourceId).OrderBy(s => s, StringComparer.OrdinalIgnoreCase),
+                unavailableSources = unavailableSources.OrderBy(s => s, StringComparer.OrdinalIgnoreCase),
+                payloads = sourceEnvelope
+            })
+            : JsonSerializer.Serialize(new
+            {
+                service = service.Value,
+                etDate = etDate.ToString("yyyy-MM-dd"),
+                etTimeSlot = timeSlot.Value,
+                selectedSources = selectedSourceMetadata.Select(m => m.DataSourceId).OrderBy(s => s, StringComparer.OrdinalIgnoreCase),
+                payloads = sourceEnvelope
+            });
+
+        var degradedGuidance = unavailableSources is { Count: > 0 }
+            ? $"\nNote: The following selected data source(s) were temporarily unavailable and must NOT be fabricated: {string.Join(", ", unavailableSources)}."
+            : string.Empty;
 
         const int maxAttempts = 2;
         var baseMaxTokens = Math.Max(_modelSettings.MaxTokens, 2000);
@@ -87,7 +118,7 @@ public sealed class DeepSeekSummarizerClient : IDeepSeekSummarizerClient
                 Messages:
                 [
                     new DeepSeekMessage("system", systemPrompt),
-                    new DeepSeekMessage("user", $"Analyze this service combination payload and return compact valid JSON:\n{userPayloadJson}")
+                    new DeepSeekMessage("user", $"Analyze this service combination payload and return compact valid JSON:{degradedGuidance}\n{userPayloadJson}")
                 ],
                 Temperature: _modelSettings.Temperature,
                 MaxTokens: requestMaxTokens,

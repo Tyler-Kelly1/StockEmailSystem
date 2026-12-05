@@ -4,8 +4,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using StockEmailSystem.DataService.Clients.Apify;
 using StockEmailSystem.DataService.Clients.Arbitrary;
-using StockEmailSystem.DataService.Configuration;
 using StockEmailSystem.DataService.Clients.Databento;
+using StockEmailSystem.DataService.Configuration;
 using StockEmailSystem.DataService.DataRequestSystem;
 using StockEmailSystem.DataService.Ingestion;
 using StockEmailSystem.DataService.NLP;
@@ -17,12 +17,14 @@ namespace StockEmailSystem.DataService;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Registers the consolidated V2 DataService module:
-    /// DataRequestSystem (hard-typed IDataSourceClients), folded NLPService (DeepSeek), and Orchestrator.
+    /// Registers the stateless V3 DataService module: hard-typed IDataSourceClients, DeepSeek NLP,
+    /// DataServiceResolver (raw PG LOCK GATE), and WebhookCompletionProcessor.
+    /// Set <paramref name="registerPollingFallback"/> to true ONLY on ControlPlane.
     /// </summary>
     public static IServiceCollection AddDataServiceModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        bool registerPollingFallback = false)
     {
         services.TryAddSingleton(TimeProvider.System);
 
@@ -34,8 +36,6 @@ public static class DependencyInjection
 
         // Override fallback prompt hash provider with the config-driven DataSources + ModelSettings version provider
         services.Replace(ServiceDescriptor.Singleton<IPromptVersionProvider, ConfigPromptVersionProvider>());
-
-        services.TryAddSingleton<IApifyInFlightRunStore, ApifyInFlightRunStore>();
 
         // Hard-typed IDataSourceClient implementations + typed HTTP clients
         services.AddHttpClient<DatabentoClient>((sp, client) =>
@@ -66,11 +66,13 @@ public static class DependencyInjection
             client.BaseAddress = new Uri(settings.BaseUrl.TrimEnd('/'));
         });
 
-        services.AddScoped<DataServiceOrchestrator>();
-        services.AddScoped<IDataServiceOrchestrator>(sp => sp.GetRequiredService<DataServiceOrchestrator>());
-        services.AddScoped<IApifyWebhookHandler>(sp => sp.GetRequiredService<DataServiceOrchestrator>());
+        services.AddScoped<IDataServiceResolver, DataServiceResolver>();
+        services.AddScoped<IApifyWebhookHandler, WebhookCompletionProcessor>();
 
-        services.AddHostedService<ApifyWebhookPollingService>();
+        if (registerPollingFallback)
+        {
+            services.AddHostedService<ApifyWebhookPollingService>();
+        }
 
         return services;
     }

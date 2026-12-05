@@ -35,6 +35,11 @@ artifacts/
 *.eml
 emails/
 
+# Frontend (Vue 3 / Vite / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
 # OS Metadata
 .DS_Store
 Thumbs.db

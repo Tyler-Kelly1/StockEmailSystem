@@ -1,54 +1,40 @@
-# Domain Memory — StockEmailSystem Components, Contracts & Invariants (V2)
+# Domain Memory — StockEmailSystem Components, Contracts & Invariants (V3)
 
-## 1. Core System Modules ([diagrams/StockMailSystemV2.drawio](../../diagrams/StockMailSystemV2.drawio))
+## 1. Core System Modules ([diagrams/StockMailSystemV3.drawio](../../diagrams/StockMailSystemV3.drawio))
 
-1. **PostgreSQL Data Model (UUIDs & 6 Tables)**:
-   - **`users`**: `uuid` (`Guid` PK), `username`, `email`.
-   - **`services`**: `service` (PK), `acceptsDatabento`, `acceptsApifySentiment`, `acceptsArbitraryDataClient`.
-     - **Internal only**: Do NOT expose `services` CRUD endpoints via `DBAccessor`. Adding services requires a future specialized process.
-     - **Naming Convention**: `<TARGET>_<KIND>` uppercase snake case (e.g., `NVDA_TICKER`, `MSFT_TICKER`, `MARKET_EARNINGS`, `TEST_MOCK`). Never combine a service and source in a service name (use `NVDA_TICKER` + an earnings source, never `NVDA_EARNINGS`).
-     - **Initial Test Seed**: Seed only `NVDA_TICKER`, `MSFT_TICKER`, and `TEST_MOCK`.
-   - **`datasources`**: `dataSource` (PK), `costPerRequest` (`decimal?`, left null/blank for now; internal-only spending calculation field).
-   - **`users_jobs`**: `uuid` (FK), `jobId` (`Guid` PK), `triggerTimeStamp` (recurring daily 24-hour time-of-day in **`America/New_York` (ET)** restricted to 30-minute increments `:00` and `:30`, e.g., `08:00`). Supports multiple jobs per user.
-   - **`user_selected_services`**: `uuid`, `jobId`, `service`.
-   - **`user_selected_sources`**: `uuid`, `jobId`, `service`, `dataSource`. Must validate that the chosen `dataSource` is legal for `service` per `services.accepts*`.
+1. **PostgreSQL Data Model (Sole Shared State Boundary — `InitialV3Schema`)**:
+   - **Identity & Security**: ASP.NET Core Identity tables (`AspNetUsers`, etc.) + `data_protection_keys` (PostgreSQL-persisted cookie encryption keys).
+   - **`users`**: `uuid` (`Guid` PK, shared 1:1 FK `FK_users_AspNetUsers_uuid` to `AspNetUsers`), `username`, `email`, `subscription_plan` (`Free`, `Pro`, `Enterprise`).
+   - **`services` + `service_allowed_sources` + `datasources`**:
+     - Normalized internal catalog (`NVDA_TICKER`, `MSFT_TICKER`, `TEST_MOCK`). **Do NOT expose internal `services` CRUD endpoints via `WebApi`.**
+     - **Naming Convention**: `<TARGET>_<KIND>` uppercase snake case (never encode data source names into service names).
+     - `datasources.costPerRequest`: `decimal?`, left null/blank for now (internal-only spending calculation field).
+   - **`public_services` + `public_datasources`**: Web-only catalog tables FK-linked to internal tables, carrying display metadata and `is_active` (retired services retain `"Retired"` badge on existing jobs; newly adding inactive services is rejected).
+   - **`users_jobs` + `user_selected_services` + `user_selected_sources`**: Multiple recurring daily 24-hour `America/New_York` (ET) `:00` / `:30` jobs per user, validated atomically in `JobFactoryService` against `service_allowed_sources`.
+   - **`raw_data_cache` & `data_combination_cache` (`UNLOGGED`)**: Two-layer distributed PostgreSQL caches guarded by non-blocking atomic **`PG LOCK GATE`** leases (`PENDING | READY | FAILED`, `locked_until`, `is_degraded` 10-minute retryable TTL on partial failure).
+   - **`in_flight_webhook_runs` & `webhook_job_waiters`**: Durable webhook correlation across restarts and multiple replicas.
+   - **`email_queue`**: Durable rendered MIME delivery queue (`QUEUED | RELEASE_REQUESTED | SENT | FAILED`) with `UQ_email_queue_job_slot` idempotency constraint on `(job_id, et_date, time_slot)`.
 
-2. **`Scheduler` & `HangFire Scheduler`**:
-   - Recurring Hangfire dispatcher runs **every 30 minutes (ET)**, scanning `users_jobs` for matching `triggerTimeStamp`s (`00:00`–`23:30`).
-   - Also provides a manual **Run Now** trigger per 30-minute ET slot (`00:00`–`23:30`) for testing (e.g., testing `08:00`).
-   - Evaluates each `(service, [sources], date + 30-min ET slot)` against **`IDataSourceCache`**:
-     - **Path `1st` (Cache Hit)**: Combination LLM report is cached; routed directly to **`DataBuilder`**.
-     - **Path `2nd` (Cache Miss)**: Dispatched to **`DataService`**.
+2. **Web Tier (`frontend/` + `StockEmailSystem.WebApi` + `StockEmailSystem.UserConfig`)**:
+   - Stateless Vue 3 + Vuetify 3 + TypeScript + in-memory Pinia SPA (zero `localStorage`/`sessionStorage`) behind same-origin Nginx (`deploy/nginx/nginx.conf`).
+   - ASP.NET Core Identity `HttpOnly` sliding cookies + Dual CSRF (`X-CSRF: 1` + `X-XSRF-TOKEN` rotated on login/register/logout/profile rename/password change) + JSON `401`/`403` (never `302`).
 
-3. **`DataService` (`DataRequestSystem` + `Orchestrator` + folded `NLPService`)**:
-   - Owns **fetching, LLM summarizing, and caching** as one module (`StockEmailSystem.NLPService` folds directly into `StockEmailSystem.DataService`).
-   - **Hard-Typed `IDataSourceClient` Contract**:
-     - Added only by admins/developers (server restart required for new sources).
-     - Properties/Contract: `EndpointURL`, `JSON data response`, `LLM Summary Prompt` (injected via `appsettings.test.json` / `appsettings.production.json`; explains **only how to read the incoming source JSON payload**), `UsesWebhook`.
-     - **DatabentoClient (`Databento`, `UsesWebhook = false`)**: Queries `DBEQ.BASIC` (or `EQUS.MINI`) `ohlcv-1d` bars using `decimal` precision.
-     - **ApifyClient (`ApifySentiment`, `UsesWebhook = true`)**: Defined in [SnetimentSchema.txt](../../API%20Schemas/SnetimentSchema.txt) and [SentimentDatasetItemSample.json](../../API%20Schemas/SentimentDatasetItemSample.json); uses `benthepythondev~stock-sentiment-intelligence` via async WebHook or local polling fallback.
-     - **ArbitraryDataClient (Mock source, `UsesWebhook = false`)**: Returns a JSON object wrapping `"SELL EVERYTHING NOW! NOT A DRILL. Just kidding this is a test source"` and runs through normal LLM summarization and caching.
-   - **`NLPService` (`LLM API` <-> `Orchestrator`)**:
-     - Retains a **Master Financial Analyst Prompt** explaining its analyst role and modular JSON output schema (generalized where applicable across single-source, multi-source, mock, and non-ticker services).
-     - Appends **only** the selected sources' `appsettings`-injected payload-reading prompts afterward alongside the raw JSON payloads when calling **DeepSeek**.
-   - **`Orchestrator`**:
-     - Reuses cached raw per-source payloads when present in the same ET slot, fetches missing sources via `DataRequestSystem`, writes both raw payloads and combination LLM reports to **`IDataSourceCache`** (**Path `2nd`**), and keeps the completion signal (`CorrelationId`) to **`DataBuilder`** alive.
+3. **Pipeline Control Plane (`StockEmailSystem.ControlPlane` + `Scheduler` + `EmailDelivery`)**:
+   - Hangfire `"control-plane"` queue & Dashboard (`/hangfire`), isolated from user-facing Nginx ingress.
+   - `StartSlotJobsJob` (`15,45 * * * *` ET T-15m fan-out to `"job-workers"`), `ReleaseSlotEmailsJob` (`0,30 * * * *` ET release gate), `CacheClearerJob` (`*/10 * * * *` UTC batched TTL/MIME cleanup), `WebhookTimeoutReaperJob`, and manual **Run Now** slot triggers (`00:00`–`23:30` ET).
+   - Authenticated `POST /api/webhooks/apify` (constant-time `X-Apify-Webhook-Secret`, fail-closed in Production) exposed only through dedicated `deploy/nginx/webhook-ingress.conf`.
+   - `StockEmailSystem.EmailDelivery` (`ReleaseGateService` + `SesTokenBucketRateLimiter` + singleton `IAmazonSimpleEmailServiceV2` + local `.eml` writer) — **ONLY host with AWS SES SDK and credentials**.
 
-4. **`Data Source Cache` (`IDataSourceCache` — In-Memory for Now)**:
-   - Redis is deferred to pre-production; keep in-memory cache now.
-   - **Raw Source Layer**: Keyed per `(dataSource, service, date + 30-min ET timeSlot)`.
-   - **Combination LLM Report Layer**: Keyed per `(service, canonical sorted [sources], date + 30-min ET timeSlot)` (+ prompt hash).
-
-5. **`DataBuilder` & `EmailFactory` (`.NET MimeKit` -> `Amazon SES`)**:
-   - `DataBuilder` reads resolved reports from `IDataSourceCache` (Path `1st` hits + Path `2nd` signaled completions) and builds modular digest blocks.
-   - `EmailFactory` renders modular HTML + Plain-Text `MimeMessage` blocks via **MimeKit** and delivers through **Amazon SES** (and/or local `.eml` output). A better-fit dedicated email rendering library is future work.
+4. **Stateless Worker Pool (`StockEmailSystem.JobWorker` + `DataBuilder` + `DataService` + `EmailFactory`)**:
+   - Lean .NET Generic Host (`"job-workers"` queue, zero HTTP endpoints, zero AWS SES SDK/credentials), horizontally scalable (`1..N`).
+   - Executes `1 Job Service = 1 Job = 1 Email` via `JobServiceWorker`: resolves combination caches via `IDistributedDataCache` + `DataServiceResolver` (hard-typed `DatabentoClient`, `ApifyClient`, `ArbitraryDataClient` + `DeepSeekSummarizerClient` with graceful degradation), renders multipart HTML/Plain-Text MIME via pure `MimeDigestBuilder`, and inserts into `public.email_queue`.
 
 ---
 
 ## 2. Critical Domain Invariants
 - **Linguistically Correct Spelling**: Always use standard spelling in code, schema, and docs (`ApifySentiment`, `ArbitraryDataClient`, `PostgreSQL`, `Databento`).
 - **Financial & Cost Precision**: All Databento prices, percentage changes, and `datasources.costPerRequest` must use `decimal`. Never use `float` or `double`.
-- **ET 30-Minute Time Slots**: `users_jobs.triggerTimeStamp` and cache time buckets allow only 24-hour ET (`America/New_York`) `:00` and `:30` increments (`00:00`–`23:30`). Store runtime timestamps in UTC (`DateTimeOffset`).
-- **Dependency Injection & Configuration ([Standards.md](../../Standards.md))**: Share state/services via DI interfaces; inject connection strings, API keys, `EndpointURL`s, `UsesWebhook`, and payload-reading `LLM Summary Prompt`s via `appsettings.test.json` and `appsettings.production.json`.
-- **Legal Source Routing**: Never query or summarize a `dataSource` not selected in `user_selected_sources`, and validate selections against `services.accepts*`.
-- **Cache Stampede Prevention & Idempotency**: Deduplicate concurrent in-flight source fetches and combination LLM runs per slot; keep WebHook callbacks (`UsesWebhook = true`) and SES delivery strictly idempotent.
+- **ET 30-Minute Time Slots**: `users_jobs.triggerTimeStamp` and cache buckets allow only 24-hour ET (`America/New_York`) `:00` and `:30` increments (`00:00`–`23:30`). Store runtime timestamps in UTC (`DateTimeOffset`).
+- **Dependency Injection & Configuration ([Standards.md](../../Standards.md))**: Share state/services via DI interfaces; inject connection strings, API keys, `EndpointURL`s, `UsesWebhook`, and payload-reading `LLM Summary Prompt`s via `appsettings.test.json` and `appsettings.production.json` (plus `.env` / environment variables).
+- **Legal Source Routing & Least Privilege**: Validate `user_selected_sources` against `service_allowed_sources`; keep `AWSSDK.SimpleEmailV2` and AWS SES credentials isolated strictly to `EmailDelivery` / `ControlPlane`.
+- **Non-Blocking Stampede Protection & Idempotency**: Never hold open PostgreSQL transactions across external HTTP/LLM/webhook calls; enforce idempotency across `PG LOCK GATE`, webhook callbacks, `UQ_email_queue_job_slot`, and SES dispatch.

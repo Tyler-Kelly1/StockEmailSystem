@@ -108,17 +108,22 @@ public sealed class ApifyClient : IApifyClient, IDataSourceClient
                 ? $"{_options.WebhookCallbackUrl}&correlationId={correlationId}"
                 : $"{_options.WebhookCallbackUrl}?correlationId={correlationId}";
 
-            var webhookDef = new[]
+            var webhookEntry = new Dictionary<string, object?>
             {
-                new
-                {
-                    eventTypes = new[] { "ACTOR.RUN.SUCCEEDED", "ACTOR.RUN.FAILED", "ACTOR.RUN.TIMED_OUT", "ACTOR.RUN.ABORTED" },
-                    requestUrl = callbackWithCorrelation
-                }
+                ["eventTypes"] = new[] { "ACTOR.RUN.SUCCEEDED", "ACTOR.RUN.FAILED", "ACTOR.RUN.TIMED_OUT", "ACTOR.RUN.ABORTED" },
+                ["requestUrl"] = callbackWithCorrelation
             };
 
+            if (!string.IsNullOrWhiteSpace(_options.WebhookSecret))
+            {
+                webhookEntry["headersTemplate"] = JsonSerializer.Serialize(new Dictionary<string, string>
+                {
+                    ["X-Apify-Webhook-Secret"] = _options.WebhookSecret.Trim()
+                });
+            }
+
             var webhooksBase64 = Convert.ToBase64String(
-                Encoding.UTF8.GetBytes(JsonSerializer.Serialize(webhookDef)));
+                Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new[] { webhookEntry })));
             queryBuilder.Append($"&webhooks={Uri.EscapeDataString(webhooksBase64)}");
         }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -8,8 +9,8 @@ using StockEmailSystem.EmailFactory.Configuration;
 namespace StockEmailSystem.EmailFactory.Delivery;
 
 /// <summary>
-/// Writes rendered <see cref="MimeMessage"/> instances to .eml files on local disk
-/// in place of Amazon SES dispatch during prototyping.
+/// Writes rendered <see cref="MimeMessage"/> instances or raw MIME strings to .eml files on local disk
+/// for archival inspection or local test debugging.
 /// </summary>
 public sealed class FileSystemEmailWriter : IEmailFileWriter
 {
@@ -37,12 +38,7 @@ public sealed class FileSystemEmailWriter : IEmailFileWriter
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        var outputDirectory = ResolveOutputDirectory(_options.OutputDirectory, _baseDirectory);
-        Directory.CreateDirectory(outputDirectory);
-
-        var timestamp = generatedAtUtc.ToString("yyyyMMddTHHmmssZ", CultureInfo.InvariantCulture);
-        var fileName = $"digest-{timestamp}-{correlationId:N}.eml";
-        var fullPath = Path.Combine(outputDirectory, fileName);
+        var fullPath = PrepareOutputFilePath(correlationId, generatedAtUtc);
 
         await using var stream = new FileStream(
             fullPath,
@@ -61,6 +57,35 @@ public sealed class FileSystemEmailWriter : IEmailFileWriter
             fullPath);
 
         return fullPath;
+    }
+
+    public async Task<string> WriteRawMimeAsync(
+        string rawMime,
+        Guid correlationId,
+        DateTimeOffset generatedAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rawMime);
+
+        var fullPath = PrepareOutputFilePath(correlationId, generatedAtUtc);
+        await File.WriteAllTextAsync(fullPath, rawMime, Encoding.UTF8, cancellationToken);
+
+        _logger.LogInformation(
+            "EmailFactory saved raw MIME digest for CorrelationId {CorrelationId} to {FilePath}",
+            correlationId,
+            fullPath);
+
+        return fullPath;
+    }
+
+    private string PrepareOutputFilePath(Guid correlationId, DateTimeOffset generatedAtUtc)
+    {
+        var outputDirectory = ResolveOutputDirectory(_options.OutputDirectory, _baseDirectory);
+        Directory.CreateDirectory(outputDirectory);
+
+        var timestamp = generatedAtUtc.ToString("yyyyMMddTHHmmssZ", CultureInfo.InvariantCulture);
+        var fileName = $"digest-{timestamp}-{correlationId:N}.eml";
+        return Path.Combine(outputDirectory, fileName);
     }
 
     private static string ResolveOutputDirectory(string configuredPath, string baseDirectory)

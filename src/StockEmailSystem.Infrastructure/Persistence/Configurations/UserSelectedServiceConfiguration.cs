@@ -25,6 +25,11 @@ public sealed class UserSelectedServiceConfiguration : IEntityTypeConfiguration<
             .HasMaxLength(64)
             .IsRequired();
 
+        builder.Property(s => s.DisplayOrder)
+            .HasColumnName("display_order")
+            .HasDefaultValue(0)
+            .IsRequired();
+
         builder.HasOne(s => s.Job)
             .WithMany(j => j.SelectedServices)
             .HasPrincipalKey(j => new { j.Uuid, j.JobId })
@@ -35,25 +40,5 @@ public sealed class UserSelectedServiceConfiguration : IEntityTypeConfiguration<
             .WithMany(c => c.SelectedByUsers)
             .HasForeignKey(s => s.Service)
             .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasData(
-            new UserSelectedService
-            {
-                Uuid = V2SeedIds.TylerUserUuid,
-                JobId = V2SeedIds.TylerMorningJobId,
-                Service = "NVDA_TICKER"
-            },
-            new UserSelectedService
-            {
-                Uuid = V2SeedIds.TylerUserUuid,
-                JobId = V2SeedIds.TylerMorningJobId,
-                Service = "MSFT_TICKER"
-            },
-            new UserSelectedService
-            {
-                Uuid = V2SeedIds.TylerUserUuid,
-                JobId = V2SeedIds.TylerMorningJobId,
-                Service = "TEST_MOCK"
-            });
     }
 }

@@ -5,7 +5,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWSSDK.SimpleEmailV2" />
     <PackageReference Include="MimeKit" />
   </ItemGroup>
 

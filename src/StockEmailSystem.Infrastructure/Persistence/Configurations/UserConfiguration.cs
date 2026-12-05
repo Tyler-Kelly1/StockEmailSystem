@@ -1,14 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using StockEmailSystem.Domain.Entities;
+using StockEmailSystem.Infrastructure.Identity;
 
 namespace StockEmailSystem.Infrastructure.Persistence.Configurations;
-
-public static class V2SeedIds
-{
-    public static readonly Guid TylerUserUuid = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    public static readonly Guid TylerMorningJobId = Guid.Parse("22222222-2222-2222-2222-222222222222");
-}
 
 public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
@@ -32,11 +27,22 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(320)
             .IsRequired();
 
-        builder.HasData(new User
-        {
-            Uuid = V2SeedIds.TylerUserUuid,
-            UserName = "Tyler",
-            Email = "tyler.s.kelly1010@gmail.com"
-        });
+        builder.Property(u => u.SubscriptionPlan)
+            .HasColumnName("subscription_plan")
+            .HasMaxLength(32)
+            .HasDefaultValue("Free")
+            .IsRequired();
+
+        builder.Property(u => u.CreatedAtUtc)
+            .HasColumnName("created_at_utc")
+            .HasDefaultValueSql("now()")
+            .IsRequired();
+
+        builder.HasOne<ApplicationUser>()
+            .WithOne()
+            .HasForeignKey<User>(u => u.Uuid)
+            .HasPrincipalKey<ApplicationUser>(a => a.Id)
+            .HasConstraintName("FK_users_AspNetUsers_uuid")
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -6,119 +6,123 @@ using NSubstitute;
 using StockEmailSystem.DataService.Clients.Apify;
 using StockEmailSystem.DataService.Configuration;
 using StockEmailSystem.DataService.Ingestion;
+using StockEmailSystem.Domain.Abstractions;
 using StockEmailSystem.Domain.Common;
-using StockEmailSystem.Domain.DataSources;
-using StockEmailSystem.Domain.Schedules;
+using StockEmailSystem.Domain.Entities;
 
 namespace StockEmailSystem.UnitTests;
 
 public sealed class ApifyWebhookPollingServiceTests
 {
     [Fact]
-    public async Task PollPendingRunsOnceAsync_WhenRunIsRunning_DoesNotTriggerWebhookHandler()
+    public async Task PollPendingRunsOnceAsync_WhenRunSucceeded_TriggersWebhookHandlerFromDurableStore()
     {
         // Arrange
-        var store = new ApifyInFlightRunStore(TimeProvider.System, NullLogger<ApifyInFlightRunStore>.Instance);
-        var correlationId = Guid.NewGuid();
-        var nvda = ServiceName.Create("NVDA_TICKER").Value;
+        var now = new DateTimeOffset(2026, 12, 3, 13, 0, 0, TimeSpan.Zero);
+        var pendingRun = new InFlightWebhookRun
+        {
+            RunId = "apify-run-123",
+            DataSourceId = DataSourceIds.ApifySentiment,
+            EtDate = new DateOnly(2026, 12, 3),
+            TimeSlot = "08:00",
+            DefaultDatasetId = "dataset-abc",
+            ServicesJson = "[\"NVDA_TICKER\"]",
+            Status = WebhookRunStatus.AwaitingWebhook,
+            TimeoutAtUtc = now.AddMinutes(5),
+            CreatedAtUtc = now.AddMinutes(-1),
+            UpdatedAtUtc = now.AddMinutes(-1)
+        };
 
-        store.RegisterPendingRun(
-            runId: "run_running_1",
-            correlationId: correlationId,
-            defaultDatasetId: "ds_1",
-            etDate: new DateOnly(2026, 11, 15),
-            timeSlot: TriggerTimeSlot.Create("08:00").Value,
-            pendingSelections: [ServiceSourceSelection.Create(nvda, [DataSourceIds.ApifySentiment])],
-            cachedRawBySource: new Dictionary<string, IReadOnlyDictionary<ServiceName, DataSourceRawPayload>>(),
-            syncFetchTask: Task.FromResult<IReadOnlyDictionary<string, IReadOnlyDictionary<ServiceName, DataSourceRawPayload>>>(
-                new Dictionary<string, IReadOnlyDictionary<ServiceName, DataSourceRawPayload>>()));
+        var webhookRunStore = Substitute.For<IWebhookRunStore>();
+        webhookRunStore.GetPendingRunsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<InFlightWebhookRun>>([pendingRun]));
 
         var apifyClient = Substitute.For<IApifyClient>();
-        apifyClient.GetRunStatusAsync("run_running_1", Arg.Any<CancellationToken>())
-            .Returns(new ApifyRunStatus("run_running_1", "RUNNING", "ds_1"));
+        apifyClient.GetRunStatusAsync("apify-run-123", Arg.Any<CancellationToken>())
+            .Returns(new ApifyRunStatus("apify-run-123", "SUCCEEDED", "dataset-abc"));
 
         var webhookHandler = Substitute.For<IApifyWebhookHandler>();
-        using var provider = BuildServiceProvider(apifyClient, webhookHandler);
+        webhookHandler.HandleWebhookAsync(Arg.Any<ApifyWebhookPayload>(), null, Arg.Any<CancellationToken>())
+            .Returns(new WebhookProcessingResult(true, "apify-run-123", null, "SUCCEEDED", 1));
 
-        var service = new ApifyWebhookPollingService(
-            store,
+        var services = new ServiceCollection();
+        services.AddScoped(_ => webhookRunStore);
+        services.AddScoped(_ => apifyClient);
+        services.AddScoped(_ => webhookHandler);
+        using var provider = services.BuildServiceProvider();
+
+        var pollingService = new ApifyWebhookPollingService(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            Options.Create(new ApifyOptions()),
-            TimeProvider.System,
+            Options.Create(new ApifyOptions { EnablePollingFallback = true, WebhookCallbackUrl = null }),
+            new FixedTimeProvider(now),
             NullLogger<ApifyWebhookPollingService>.Instance);
 
         // Act
-        await service.PollPendingRunsOnceAsync();
+        await pollingService.PollPendingRunsOnceAsync();
+
+        // Assert
+        await webhookHandler.Received(1).HandleWebhookAsync(
+            Arg.Is<ApifyWebhookPayload>(p =>
+                p.RunId == "apify-run-123" &&
+                p.DefaultDatasetId == "dataset-abc" &&
+                p.Status == "SUCCEEDED"),
+            null,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PollPendingRunsOnceAsync_WhenRunStillRunningAndNotTimedOut_DoesNotTriggerHandler()
+    {
+        // Arrange
+        var now = new DateTimeOffset(2026, 12, 3, 13, 0, 0, TimeSpan.Zero);
+        var pendingRun = new InFlightWebhookRun
+        {
+            RunId = "apify-run-running",
+            DataSourceId = DataSourceIds.ApifySentiment,
+            EtDate = new DateOnly(2026, 12, 3),
+            TimeSlot = "08:00",
+            DefaultDatasetId = "dataset-xyz",
+            ServicesJson = "[\"NVDA_TICKER\"]",
+            Status = WebhookRunStatus.AwaitingWebhook,
+            TimeoutAtUtc = now.AddMinutes(4),
+            CreatedAtUtc = now.AddMinutes(-1),
+            UpdatedAtUtc = now.AddMinutes(-1)
+        };
+
+        var webhookRunStore = Substitute.For<IWebhookRunStore>();
+        webhookRunStore.GetPendingRunsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<InFlightWebhookRun>>([pendingRun]));
+
+        var apifyClient = Substitute.For<IApifyClient>();
+        apifyClient.GetRunStatusAsync("apify-run-running", Arg.Any<CancellationToken>())
+            .Returns(new ApifyRunStatus("apify-run-running", "RUNNING", "dataset-xyz"));
+
+        var webhookHandler = Substitute.For<IApifyWebhookHandler>();
+
+        var services = new ServiceCollection();
+        services.AddScoped(_ => webhookRunStore);
+        services.AddScoped(_ => apifyClient);
+        services.AddScoped(_ => webhookHandler);
+        using var provider = services.BuildServiceProvider();
+
+        var pollingService = new ApifyWebhookPollingService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new ApifyOptions { EnablePollingFallback = true, WebhookCallbackUrl = null }),
+            new FixedTimeProvider(now),
+            NullLogger<ApifyWebhookPollingService>.Instance);
+
+        // Act
+        await pollingService.PollPendingRunsOnceAsync();
 
         // Assert
         await webhookHandler.DidNotReceive().HandleWebhookAsync(
             Arg.Any<ApifyWebhookPayload>(),
             Arg.Any<Guid?>(),
             Arg.Any<CancellationToken>());
-        store.GetPendingRuns().Should().ContainSingle(r => r.RunId == "run_running_1");
     }
 
-    [Fact]
-    public async Task PollPendingRunsOnceAsync_WhenRunSucceeds_DispatchesWebhookHandler()
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
-        // Arrange
-        var store = new ApifyInFlightRunStore(TimeProvider.System, NullLogger<ApifyInFlightRunStore>.Instance);
-        var correlationId = Guid.NewGuid();
-        var nvda = ServiceName.Create("NVDA_TICKER").Value;
-
-        store.RegisterPendingRun(
-            runId: "run_done_1",
-            correlationId: correlationId,
-            defaultDatasetId: "ds_old",
-            etDate: new DateOnly(2026, 11, 15),
-            timeSlot: TriggerTimeSlot.Create("08:00").Value,
-            pendingSelections: [ServiceSourceSelection.Create(nvda, [DataSourceIds.ApifySentiment])],
-            cachedRawBySource: new Dictionary<string, IReadOnlyDictionary<ServiceName, DataSourceRawPayload>>(),
-            syncFetchTask: Task.FromResult<IReadOnlyDictionary<string, IReadOnlyDictionary<ServiceName, DataSourceRawPayload>>>(
-                new Dictionary<string, IReadOnlyDictionary<ServiceName, DataSourceRawPayload>>()));
-
-        var apifyClient = Substitute.For<IApifyClient>();
-        apifyClient.GetRunStatusAsync("run_done_1", Arg.Any<CancellationToken>())
-            .Returns(new ApifyRunStatus("run_done_1", "SUCCEEDED", "ds_final"));
-
-        var webhookHandler = Substitute.For<IApifyWebhookHandler>();
-        webhookHandler.HandleWebhookAsync(
-                Arg.Any<ApifyWebhookPayload>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<CancellationToken>())
-            .Returns(new WebhookProcessingResult(true, "run_done_1", correlationId, "SUCCEEDED", 1));
-
-        using var provider = BuildServiceProvider(apifyClient, webhookHandler);
-
-        var service = new ApifyWebhookPollingService(
-            store,
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            Options.Create(new ApifyOptions()),
-            TimeProvider.System,
-            NullLogger<ApifyWebhookPollingService>.Instance);
-
-        // Act
-        await service.PollPendingRunsOnceAsync();
-
-        // Assert
-        await webhookHandler.Received(1).HandleWebhookAsync(
-            Arg.Is<ApifyWebhookPayload>(p =>
-                p.RunId == "run_done_1" &&
-                p.CorrelationId == correlationId &&
-                p.DefaultDatasetId == "ds_final" &&
-                p.Status == "SUCCEEDED" &&
-                p.EventType == "ACTOR.RUN.SUCCEEDED"),
-            correlationId,
-            Arg.Any<CancellationToken>());
-    }
-
-    private static ServiceProvider BuildServiceProvider(
-        IApifyClient apifyClient,
-        IApifyWebhookHandler webhookHandler)
-    {
-        var services = new ServiceCollection();
-        services.AddScoped(_ => apifyClient);
-        services.AddScoped(_ => webhookHandler);
-        return services.BuildServiceProvider();
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 }

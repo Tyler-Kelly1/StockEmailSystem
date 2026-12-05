@@ -5,11 +5,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWSSDK.SimpleEmailV2" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\StockEmailSystem.Domain\StockEmailSystem.Domain.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.DataService\StockEmailSystem.DataService.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.EmailFactory\StockEmailSystem.EmailFactory.csproj" />
   </ItemGroup>
 
 </Project>

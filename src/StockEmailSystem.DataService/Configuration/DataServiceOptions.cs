@@ -34,6 +34,8 @@ public sealed class ApifyOptions
 
     public string? WebhookCallbackUrl { get; init; }
 
+    public string? WebhookSecret { get; init; }
+
     public int WebhookTimeoutSeconds { get; init; } = 300;
 
     public bool EnablePollingFallback { get; init; } = true;

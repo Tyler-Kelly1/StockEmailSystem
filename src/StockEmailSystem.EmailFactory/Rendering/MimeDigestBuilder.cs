@@ -57,6 +57,26 @@ public sealed class MimeDigestBuilder : IMimeDigestBuilder
         return message;
     }
 
+    public async Task<string> SerializeToRawMimeAsync(
+        MimeMessage message,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        await using var stream = new MemoryStream();
+        await message.WriteToAsync(stream, cancellationToken);
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    public async Task<RenderedMimeDigest> RenderToRawMimeAsync(
+        DigestEmailPayload payload,
+        CancellationToken cancellationToken = default)
+    {
+        var message = BuildDigestMessage(payload);
+        var rawMime = await SerializeToRawMimeAsync(message, cancellationToken);
+        return new RenderedMimeDigest(message.Subject ?? string.Empty, rawMime, message);
+    }
+
     private static string BuildSubject(DigestEmailPayload payload)
     {
         var serviceList = payload.ServiceBlocks.Count > 0
@@ -98,12 +118,30 @@ public sealed class MimeDigestBuilder : IMimeDigestBuilder
     private static void AppendPlainTextServiceBlock(StringBuilder sb, ServiceDigestBlock block)
     {
         sb.AppendLine(new string('-', 60));
+
+        if (block.IsUnavailable)
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture,
+                $"[{block.Service.Value}] Sources: {string.Join(", ", block.SelectedDataSources)} | SERVICE TEMPORARILY UNAVAILABLE");
+            sb.AppendLine(CultureInfo.InvariantCulture,
+                $"Notice: {block.UnavailableReason ?? "All selected data sources were temporarily unavailable for this digest slot."}");
+            sb.AppendLine();
+            return;
+        }
+
         var signalText = !string.IsNullOrWhiteSpace(block.Analysis.OverallSignal)
             ? $" | {block.Analysis.OverallSignal.ToUpperInvariant()}" + (block.Analysis.SentimentScore.HasValue ? $" ({block.Analysis.SentimentScore}/100)" : string.Empty)
             : string.Empty;
 
         sb.AppendLine(CultureInfo.InvariantCulture,
             $"[{block.Service.Value}] Sources: {string.Join(", ", block.SelectedDataSources)}{signalText}");
+
+        if (block.DegradedSources is { Count: > 0 })
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture,
+                $"Warning: Partial data — unavailable: {string.Join(", ", block.DegradedSources)}");
+        }
+
         sb.AppendLine(CultureInfo.InvariantCulture, $"Headline: {block.Analysis.Headline}");
 
         foreach (var rawPayload in block.SourcePayloads)
@@ -225,7 +263,7 @@ public sealed class MimeDigestBuilder : IMimeDigestBuilder
         sb.Append("""
                       <tr>
                         <td style="background-color:#0f172a;color:#ffffff;padding:24px 28px;">
-                          <div style="font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:#94a3b8;">StockEmailSystem V2 Digest</div>
+                          <div style="font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:#94a3b8;">StockEmailSystem Digest</div>
             """);
 
         if (!string.IsNullOrWhiteSpace(payload.RecipientUserName))
@@ -284,6 +322,27 @@ public sealed class MimeDigestBuilder : IMimeDigestBuilder
                     <tr>
             """);
 
+        if (block.IsUnavailable)
+        {
+            sb.Append(CultureInfo.InvariantCulture,
+                $"<td style=\"vertical-align:middle;\"><span style=\"font-size:20px;font-weight:700;color:#0f172a;\">{Encode(block.Service.Value)}</span>");
+            sb.Append(" <span style=\"display:inline-block;margin-left:8px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background-color:#fef3c7;color:#92400e;\">Temporarily Unavailable</span></td>");
+            sb.Append(CultureInfo.InvariantCulture,
+                $"<td align=\"right\" style=\"vertical-align:middle;font-size:12px;color:#64748b;\">Sources: {Encode(string.Join(", ", block.SelectedDataSources))}</td>");
+            sb.Append("""
+                    </tr>
+                  </table>
+            """);
+            sb.Append(CultureInfo.InvariantCulture,
+                $"<div style=\"margin-top:12px;background-color:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:12px 14px;font-size:13px;color:#78350f;\"><strong>Service temporarily unavailable:</strong> {Encode(block.UnavailableReason ?? "All selected data sources were temporarily unavailable for this digest slot.")}</div>");
+            sb.Append("""
+                </td>
+              </tr>
+            </table>
+            """);
+            return;
+        }
+
         sb.Append(CultureInfo.InvariantCulture,
             $"<td style=\"vertical-align:middle;\"><span style=\"font-size:20px;font-weight:700;color:#0f172a;\">{Encode(block.Service.Value)}</span>");
 
@@ -305,6 +364,12 @@ public sealed class MimeDigestBuilder : IMimeDigestBuilder
                     </tr>
                   </table>
             """);
+
+        if (block.DegradedSources is { Count: > 0 })
+        {
+            sb.Append(CultureInfo.InvariantCulture,
+                $"<div style=\"margin-top:10px;background-color:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:8px 12px;font-size:12px;font-weight:600;color:#92400e;\">Partial data &mdash; unavailable: {Encode(string.Join(", ", block.DegradedSources))}</div>");
+        }
 
         sb.Append(CultureInfo.InvariantCulture,
             $"<h2 style=\"margin:10px 0 12px 0;font-size:16px;line-height:1.4;color:#1e293b;\">{Encode(block.Analysis.Headline)}</h2>");

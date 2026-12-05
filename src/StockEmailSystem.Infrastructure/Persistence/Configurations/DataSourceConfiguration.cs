@@ -22,7 +22,7 @@ public sealed class DataSourceConfiguration : IEntityTypeConfiguration<DataSourc
             .HasColumnName("costPerRequest")
             .HasPrecision(18, 6);
 
-        // Leave costPerRequest null/blank for now per V2 specification
+        // Leave costPerRequest null/blank per specification
         builder.HasData(
             new DataSourceInfo { DataSource = DataSourceIds.Databento, CostPerRequest = null },
             new DataSourceInfo { DataSource = DataSourceIds.ApifySentiment, CostPerRequest = null },

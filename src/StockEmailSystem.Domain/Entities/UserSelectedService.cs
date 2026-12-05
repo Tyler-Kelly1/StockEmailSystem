@@ -11,6 +11,8 @@ public sealed class UserSelectedService
 
     public string Service { get; set; } = string.Empty;
 
+    public int DisplayOrder { get; set; }
+
     public UserJob Job { get; set; } = null!;
 
     public ServiceCatalogItem ServiceCatalogItem { get; set; } = null!;
