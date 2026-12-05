@@ -1,0 +1,52 @@
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+
+namespace StockEmailSystem.UserConfig.Security;
+
+/// <summary>
+/// Issues and rotates the JS-readable XSRF-TOKEN cookie paired with ASP.NET Core's HttpOnly antiforgery cookie.
+/// Must be invoked on /api/auth/csrf, /api/auth/me, and every auth state transition (login, register, logout).
+/// </summary>
+public interface ICsrfCookieService
+{
+    void WriteTokenCookie(HttpContext httpContext);
+}
+
+public sealed class CsrfCookieService : ICsrfCookieService
+{
+    public const string XsrfCookieName = "XSRF-TOKEN";
+
+    private readonly IAntiforgery _antiforgery;
+    private readonly IHostEnvironment _environment;
+
+    public CsrfCookieService(IAntiforgery antiforgery, IHostEnvironment environment)
+    {
+        _antiforgery = antiforgery;
+        _environment = environment;
+    }
+
+    public void WriteTokenCookie(HttpContext httpContext)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+
+        var tokens = _antiforgery.GetAndStoreTokens(httpContext);
+        if (string.IsNullOrWhiteSpace(tokens.RequestToken))
+        {
+            return;
+        }
+
+        var isDevOrTest = _environment.IsDevelopment() || _environment.IsEnvironment("test");
+        httpContext.Response.Cookies.Append(
+            XsrfCookieName,
+            tokens.RequestToken,
+            new CookieOptions
+            {
+                HttpOnly = false,
+                SameSite = SameSiteMode.Lax,
+                Secure = !isDevOrTest,
+                Path = "/",
+                IsEssential = true
+            });
+    }
+}

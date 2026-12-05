@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ZERO AWSSDK.SimpleEmailV2, ZERO Hangfire, ZERO DataService, ZERO EmailFactory -->
+    <ProjectReference Include="..\StockEmailSystem.Domain\StockEmailSystem.Domain.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.Infrastructure\StockEmailSystem.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

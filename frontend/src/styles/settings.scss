@@ -1,0 +1,6 @@
+@use 'vuetify/settings' with (
+  $body-font-family: ('Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif),
+  $border-radius-root: 8px,
+  $card-border-radius: 12px,
+  $chip-border-radius: 8px
+);

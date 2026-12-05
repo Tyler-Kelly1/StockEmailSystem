@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.OpenApi" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ZERO Hangfire, ZERO DataService, ZERO DataBuilder, ZERO EmailFactory, ZERO EmailDelivery, ZERO AWSSDK.SimpleEmailV2 -->
+    <ProjectReference Include="..\StockEmailSystem.Domain\StockEmailSystem.Domain.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.Infrastructure\StockEmailSystem.Infrastructure.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.UserConfig\StockEmailSystem.UserConfig.csproj" />
+  </ItemGroup>
+
+</Project>

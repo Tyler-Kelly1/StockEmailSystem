@@ -1,0 +1,240 @@
+// StockEmailSystem Global SCSS
+// Imported AFTER Vuetify in src/main.ts so global component modifiers always take precedence.
+
+:root {
+  // Brand Canvas & Frosted Glass Tokens (theme.md)
+  --ses-canvas-bg: #7d5260;
+  --ses-canvas-divider: #633b48;
+  --ses-greeting-accent: #efb8c8;
+  --ses-greeting-high-contrast: #ffd8e4;
+  --ses-glass-surface: rgba(255, 255, 255, 0.16);
+  --ses-glass-border-top: rgba(255, 255, 255, 0.35);
+  --ses-glass-border-bottom: rgba(255, 255, 255, 0.5);
+
+  // Material 3 Semantic Roles — Light Scheme (Mauve/Rose seed #7D5260)
+  --md-sys-color-primary: #7d5260;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #ffd8e4;
+  --md-sys-color-on-primary-container: #31111d;
+  --md-sys-color-secondary: #625b71;
+  --md-sys-color-secondary-container: #e8def8;
+  --md-sys-color-on-secondary-container: #1d192b;
+  --md-sys-color-tertiary: #7a590c;
+  --md-sys-color-tertiary-container: #ffdea6;
+  --md-sys-color-on-tertiary-container: #271900;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-high: #ede5e7;
+  --md-sys-color-surface-container-highest: #e6e0e9;
+  --md-sys-color-on-surface: #201a1c;
+  --md-sys-color-on-surface-variant: #514347;
+  --md-sys-color-outline: #837377;
+  --md-sys-color-outline-variant: #cac4d0;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+}
+
+.v-theme--stockDark {
+  --ses-canvas-bg: #3b222b;
+  --ses-canvas-divider: #633b48;
+  --ses-greeting-accent: #efb8c8;
+  --ses-glass-surface: rgba(255, 255, 255, 0.1);
+  --md-sys-color-primary: #efb8c8;
+  --md-sys-color-primary-container: #633b48;
+  --md-sys-color-on-primary-container: #ffd8e4;
+  --md-sys-color-surface-container-highest: #3b3335;
+  --md-sys-color-on-surface: #ece0e2;
+  --md-sys-color-on-surface-variant: #cac4d0;
+  --md-sys-color-outline-variant: #514347;
+}
+
+// Brand Mauve Canvas & WCAG AA Header Styling
+.ses-brand-canvas {
+  background-color: var(--ses-canvas-bg) !important;
+  min-height: 100vh;
+}
+
+.ses-brand-header {
+  background-color: var(--ses-canvas-bg) !important;
+  border-bottom: 1px solid var(--ses-canvas-divider);
+}
+
+// Confirmed WCAG AA Contrast Fix: #FFFFFF (6.47:1) on #7D5260 canvas (replaces 2.64:1 #31111D)
+.ses-brand-title {
+  color: #ffffff !important;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+// Passes WCAG AA Large Bold Text (3.81:1) on #7D5260
+.ses-brand-greeting {
+  color: var(--ses-greeting-accent) !important;
+  font-weight: 700;
+}
+
+// High-contrast rose subtitle (4.99:1) for normal-sized text on #7D5260
+.ses-brand-subtitle {
+  color: var(--ses-greeting-high-contrast) !important;
+}
+
+.ses-brand-divider {
+  border-color: var(--ses-canvas-divider) !important;
+  opacity: 1 !important;
+}
+
+// Left Configuration Card (UpdateServices.png #CAC4D0 NeutralVariant80 in Light / elevated dark surface in Dark)
+.v-card.ses-left-panel {
+  border-radius: var(--md-sys-shape-corner-medium) !important;
+  background-color: #cac4d0 !important;
+  color: #201a1c !important;
+  border: 1px solid rgba(99, 59, 72, 0.18);
+
+  .ses-panel-heading {
+    color: #633b48 !important; // 5.48:1 AA on #CAC4D0
+    font-weight: 600;
+  }
+
+  .ses-panel-subtext {
+    color: #31111d !important; // 10.03:1 AAA on #CAC4D0
+  }
+}
+
+.v-theme--stockDark .v-card.ses-left-panel {
+  background-color: #2f282a !important;
+  color: #ece0e2 !important;
+  border-color: #514347;
+
+  .ses-panel-heading {
+    color: #ffd8e4 !important;
+  }
+
+  .ses-panel-subtext {
+    color: #ece0e2 !important;
+  }
+}
+
+// M3 Filled Autocomplete Box (replaces #D9D9D9 wireframe gray with #E6E0E9 surfaceContainerHighest)
+.ses-autocomplete-field {
+  .v-field {
+    background-color: #e6e0e9 !important;
+    color: #201a1c !important;
+    border-radius: var(--md-sys-shape-corner-small) !important;
+  }
+
+  input,
+  .v-field__input {
+    color: #201a1c !important;
+  }
+
+  .v-label,
+  input::placeholder {
+    color: #514347 !important;
+    opacity: 1 !important;
+  }
+}
+
+.v-theme--stockDark .ses-autocomplete-field {
+  .v-field {
+    background-color: #3b3335 !important;
+    color: #ece0e2 !important;
+  }
+
+  input,
+  .v-field__input {
+    color: #ece0e2 !important;
+  }
+
+  .v-label,
+  input::placeholder {
+    color: #cac4d0 !important;
+  }
+}
+
+// M3 Input Chips for Selected Services
+.v-chip.ses-service-chip {
+  border-radius: var(--md-sys-shape-corner-small) !important;
+  background-color: var(--md-sys-color-primary-container) !important;
+  color: var(--md-sys-color-on-primary-container) !important;
+  font-weight: 600;
+  min-height: 32px;
+  border: 1px solid rgba(125, 82, 96, 0.35);
+
+  .v-chip__close {
+    color: #633b48 !important;
+    opacity: 0.9;
+  }
+}
+
+.v-theme--stockDark .v-chip.ses-service-chip .v-chip__close {
+  color: #ffd8e4 !important;
+}
+
+.v-chip.ses-retired-chip {
+  border-radius: var(--md-sys-shape-corner-small) !important;
+  background-color: #ffdea6 !important;
+  color: #271900 !important;
+  font-weight: 600;
+  min-height: 32px;
+  border: 1px dashed #7a590c;
+}
+
+// Frosted Glass Email Preview Card (UpdateServices.png #926E7C translucent overlay + gradient border)
+.v-card.ses-glass-card {
+  border-radius: var(--md-sys-shape-corner-medium) !important;
+  background: var(--ses-glass-surface) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ses-glass-border-top) !important;
+  border-bottom-color: var(--ses-glass-border-bottom) !important;
+  box-shadow: 0 8px 24px rgba(49, 17, 29, 0.22) !important;
+  color: #ffffff !important;
+}
+
+// Inner #FFFFFF Email Preview Paper Sheet (Confirmed WCAG AA/AAA readability)
+.ses-email-sheet {
+  background-color: #ffffff !important;
+  color: #201a1c !important;
+  border-radius: var(--md-sys-shape-corner-small) !important;
+  border: 1px solid #e6e0e9;
+
+  .ses-email-muted {
+    color: #514347 !important;
+  }
+
+  .ses-email-accent {
+    color: #7d5260 !important;
+  }
+
+  .ses-email-block {
+    background-color: #f9f1f3;
+    border-left: 4px solid #7d5260;
+    border-radius: 6px;
+  }
+
+  .ses-email-block--retired {
+    background-color: #fff6e5;
+    border-left-color: #7a590c;
+  }
+}
+
+// Global Data Table Modifier (Email History)
+.v-data-table.ses-table {
+  border-radius: var(--md-sys-shape-corner-medium) !important;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  overflow: hidden;
+
+  thead th {
+    font-weight: 600 !important;
+    letter-spacing: 0.02em;
+  }
+}
+
+// Panel switcher pill bar on left panel
+.ses-panel-tabs {
+  background-color: rgba(255, 255, 255, 0.55);
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.v-theme--stockDark .ses-panel-tabs {
+  background-color: rgba(24, 18, 20, 0.55);
+}

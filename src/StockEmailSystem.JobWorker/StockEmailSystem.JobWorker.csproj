@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <ItemGroup>
+    <PackageReference Include="Hangfire.AspNetCore" />
+    <PackageReference Include="Hangfire.PostgreSql" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ZERO AWSSDK.SimpleEmailV2, ZERO EmailDelivery, ZERO UserConfig/Identity -->
+    <ProjectReference Include="..\StockEmailSystem.Domain\StockEmailSystem.Domain.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.Infrastructure\StockEmailSystem.Infrastructure.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.DataService\StockEmailSystem.DataService.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.DataBuilder\StockEmailSystem.DataBuilder.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.EmailFactory\StockEmailSystem.EmailFactory.csproj" />
+    <ProjectReference Include="..\StockEmailSystem.Scheduler\StockEmailSystem.Scheduler.csproj" />
+  </ItemGroup>
+
+</Project>

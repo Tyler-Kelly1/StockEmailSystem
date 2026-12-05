@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="MimeKit" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\StockEmailSystem.Domain\StockEmailSystem.Domain.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.Infrastructure\StockEmailSystem.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.UserConfig\StockEmailSystem.UserConfig.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.DataService\StockEmailSystem.DataService.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.DataBuilder\StockEmailSystem.DataBuilder.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.EmailFactory\StockEmailSystem.EmailFactory.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.EmailDelivery\StockEmailSystem.EmailDelivery.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.Scheduler\StockEmailSystem.Scheduler.csproj" />
+    <ProjectReference Include="..\..\src\StockEmailSystem.WebApi\StockEmailSystem.WebApi.csproj" />
+  </ItemGroup>
+
+</Project>

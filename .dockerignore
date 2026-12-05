@@ -1,0 +1,30 @@
+# .NET build outputs & IDE metadata
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+
+# Frontend build outputs & dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Git & local secrets (NEVER bake secrets into container images)
+.git/
+.gitignore
+.env
+.env.*
+**/appsettings.test.json
+**/appsettings.production.json
+**/appsettings.Test.json
+**/appsettings.Production.json
+
+# Logs, generated emails, docs & tests
+logs/
+emails/
+*.eml
+UI_Mocks/
+diagrams/
+tests/

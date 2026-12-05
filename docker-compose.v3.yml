@@ -1,0 +1,125 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-stock_email_db_v3}
+    volumes:
+      - stock_email_v3_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-stock_email_db_v3}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web-api:
+    build:
+      context: .
+      dockerfile: deploy/docker/WebApi.Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-test}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-stock_email_db_v3};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres};Maximum Pool Size=20
+      Database__AutoMigrate: "true"
+      WebApi__AutoSeedDevelopmentData: "true"
+      DEV_SEED_PASSWORD: ${DEV_SEED_PASSWORD:-DevPassword123!}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  nginx-fe:
+    build:
+      context: .
+      dockerfile: deploy/docker/Frontend.Dockerfile
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - "8080:80"
+    depends_on:
+      web-api:
+        condition: service_healthy
+
+  control-plane:
+    build:
+      context: .
+      dockerfile: deploy/docker/ControlPlane.Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:5100:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-test}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-stock_email_db_v3};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres};Maximum Pool Size=20
+      Database__AutoMigrate: "true"
+      APIFY_TICKER_SENTIMENT: ${APIFY_TICKER_SENTIMENT:-}
+      APIFY_WEBHOOK_SECRET: ${APIFY_WEBHOOK_SECRET:-}
+      WEBHOOK_INGRESS_URL: ${WEBHOOK_INGRESS_URL:-}
+      SCHEDULER_PREPARE_LEAD_MINUTES: ${SCHEDULER_PREPARE_LEAD_MINUTES:-15}
+      EMAIL_DELIVERY_MAX_PER_SEC: ${EMAIL_DELIVERY_MAX_PER_SEC:-10}
+      EmailDelivery__SaveEmlCopy: ${EMAIL_DELIVERY_SAVE_EML_COPY:-true}
+      EmailDelivery__FallbackFromAddress: ${EMAIL_FROM_ADDRESS:-digest@stockemailsystem.local}
+      EmailFactory__FromAddress: ${EMAIL_FROM_ADDRESS:-digest@stockemailsystem.local}
+      # Least privilege: ONLY control-plane receives AWS SES credentials
+      AWS_SES_REGION: ${AWS_SES_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      web-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  webhook-ingress:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "8090:80"
+    volumes:
+      - ./deploy/nginx/webhook-ingress.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      control-plane:
+        condition: service_healthy
+
+  job-worker:
+    build:
+      context: .
+      dockerfile: deploy/docker/JobWorker.Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    deploy:
+      replicas: 2
+    environment:
+      DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-test}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-stock_email_db_v3};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres};Maximum Pool Size=25
+      JobWorker__Concurrency: ${JOB_WORKER_CONCURRENCY:-10}
+      DEEPSEEK: ${DEEPSEEK:-}
+      DATABENTO_API_KEY: ${DATABENTO_API_KEY:-}
+      APIFY_TICKER_SENTIMENT: ${APIFY_TICKER_SENTIMENT:-}
+      APIFY_WEBHOOK_SECRET: ${APIFY_WEBHOOK_SECRET:-}
+      WEBHOOK_INGRESS_URL: ${WEBHOOK_INGRESS_URL:-}
+      EmailFactory__FromAddress: ${EMAIL_FROM_ADDRESS:-digest@stockemailsystem.local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      control-plane:
+        condition: service_healthy
+
+volumes:
+  stock_email_v3_pgdata:
