@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 namespace StockEmailSystem.UserConfig.Security;
@@ -19,11 +20,16 @@ public sealed class CsrfCookieService : ICsrfCookieService
 
     private readonly IAntiforgery _antiforgery;
     private readonly IHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
-    public CsrfCookieService(IAntiforgery antiforgery, IHostEnvironment environment)
+    public CsrfCookieService(
+        IAntiforgery antiforgery,
+        IHostEnvironment environment,
+        IConfiguration configuration)
     {
         _antiforgery = antiforgery;
         _environment = environment;
+        _configuration = configuration;
     }
 
     public void WriteTokenCookie(HttpContext httpContext)
@@ -37,6 +43,10 @@ public sealed class CsrfCookieService : ICsrfCookieService
         }
 
         var isDevOrTest = _environment.IsDevelopment() || _environment.IsEnvironment("test");
+        var allowInsecureHttpCookies = isDevOrTest
+            || _configuration.GetValue("WebApi:AllowInsecureHttpCookies", false);
+        var requireSecure = !allowInsecureHttpCookies || httpContext.Request.IsHttps;
+
         httpContext.Response.Cookies.Append(
             XsrfCookieName,
             tokens.RequestToken,
@@ -44,7 +54,7 @@ public sealed class CsrfCookieService : ICsrfCookieService
             {
                 HttpOnly = false,
                 SameSite = SameSiteMode.Lax,
-                Secure = !isDevOrTest,
+                Secure = requireSecure,
                 Path = "/",
                 IsEssential = true
             });

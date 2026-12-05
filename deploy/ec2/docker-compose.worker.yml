@@ -1,0 +1,31 @@
+# Dedicated Horizontal Scale-Out EC2 — Stateless JobWorker Pool Only
+# Connects over private VPC to PostgreSQL (EC2 #1). Zero exposed HTTP ports, zero AWS SES credentials.
+# Run from repo root (/opt/stock-email-system):
+#   docker compose --env-file .env -f deploy/ec2/docker-compose.worker.yml up -d
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  job-worker:
+    image: ${IMAGE_REGISTRY:-ghcr.io/tyler-kelly1}/stockemailsystem-job-worker:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 448m
+    logging: *default-logging
+    deploy:
+      replicas: ${JOB_WORKER_REPLICAS:-2}
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      DOTNET_GCHeapHardLimitPercent: "65"
+      Logging__EnableFileSink: "false"
+      POSTGRES_PRODUCTION_CONNECTION_STRING: ${POSTGRES_PRODUCTION_CONNECTION_STRING:?POSTGRES_PRODUCTION_CONNECTION_STRING is required}
+      JobWorker__Concurrency: ${JOB_WORKER_CONCURRENCY:-10}
+      DEEPSEEK: ${DEEPSEEK:?DEEPSEEK is required}
+      DATABENTO_API_KEY: ${DATABENTO_API_KEY:?DATABENTO_API_KEY is required}
+      APIFY_TICKER_SENTIMENT: ${APIFY_TICKER_SENTIMENT:?APIFY_TICKER_SENTIMENT is required}
+      APIFY_WEBHOOK_SECRET: ${APIFY_WEBHOOK_SECRET:?APIFY_WEBHOOK_SECRET is required}
+      WEBHOOK_INGRESS_URL: ${WEBHOOK_INGRESS_URL:-}
+      EmailFactory__FromAddress: ${EMAIL_FROM_ADDRESS:?EMAIL_FROM_ADDRESS is required}

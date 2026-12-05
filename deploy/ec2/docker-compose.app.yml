@@ -1,17 +1,31 @@
 # EC2 #2 — Application, ControlPlane & Stateless JobWorker Host
 # Connects to EC2 #1 PostgreSQL via POSTGRES_PRODUCTION_CONNECTION_STRING over private VPC.
+# Run from repo root (/opt/stock-email-system):
+#   docker compose --env-file .env -f deploy/ec2/docker-compose.app.yml up -d --wait
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   web-api:
-    image: ${IMAGE_REGISTRY:-stockemailsystem}/web-api:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/tyler-kelly1}/stockemailsystem-web-api:${IMAGE_TAG:-latest}
     build:
       context: ../..
       dockerfile: deploy/docker/WebApi.Dockerfile
     restart: unless-stopped
     mem_limit: 512m
+    logging: *default-logging
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_GCHeapHardLimitPercent: "70"
+      Logging__EnableFileSink: "false"
       POSTGRES_PRODUCTION_CONNECTION_STRING: ${POSTGRES_PRODUCTION_CONNECTION_STRING:?POSTGRES_PRODUCTION_CONNECTION_STRING is required}
+      Database__AutoMigrate: "false"
       WebApi__AutoSeedDevelopmentData: "false"
+      WebApi__AllowInsecureHttpCookies: "${WEBAPI_ALLOW_INSECURE_HTTP_COOKIES:-false}"
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       interval: 15s
@@ -20,12 +34,13 @@ services:
       start_period: 15s
 
   nginx-fe:
-    image: ${IMAGE_REGISTRY:-stockemailsystem}/frontend:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/tyler-kelly1}/stockemailsystem-frontend:${IMAGE_TAG:-latest}
     build:
       context: ../..
       dockerfile: deploy/docker/Frontend.Dockerfile
     restart: unless-stopped
     mem_limit: 128m
+    logging: *default-logging
     ports:
       - "80:80"
     depends_on:
@@ -33,23 +48,29 @@ services:
         condition: service_healthy
 
   control-plane:
-    image: ${IMAGE_REGISTRY:-stockemailsystem}/control-plane:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/tyler-kelly1}/stockemailsystem-control-plane:${IMAGE_TAG:-latest}
     build:
       context: ../..
       dockerfile: deploy/docker/ControlPlane.Dockerfile
     restart: unless-stopped
     mem_limit: 512m
+    logging: *default-logging
     ports:
       # Localhost-only Hangfire dashboard & ops endpoints (access via SSH tunnel or VPN)
       - "127.0.0.1:5100:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_GCHeapHardLimitPercent: "70"
+      Logging__EnableFileSink: "false"
       POSTGRES_PRODUCTION_CONNECTION_STRING: ${POSTGRES_PRODUCTION_CONNECTION_STRING:?POSTGRES_PRODUCTION_CONNECTION_STRING is required}
+      Database__AutoMigrate: "false"
       APIFY_TICKER_SENTIMENT: ${APIFY_TICKER_SENTIMENT:?APIFY_TICKER_SENTIMENT is required}
       APIFY_WEBHOOK_SECRET: ${APIFY_WEBHOOK_SECRET:?APIFY_WEBHOOK_SECRET is required}
-      WEBHOOK_INGRESS_URL: ${WEBHOOK_INGRESS_URL:?WEBHOOK_INGRESS_URL is required}
+      WEBHOOK_INGRESS_URL: ${WEBHOOK_INGRESS_URL:-}
       SCHEDULER_PREPARE_LEAD_MINUTES: ${SCHEDULER_PREPARE_LEAD_MINUTES:-15}
       EMAIL_DELIVERY_MAX_PER_SEC: ${EMAIL_DELIVERY_MAX_PER_SEC:-10}
+      EmailDelivery__FallbackFromAddress: ${EMAIL_FROM_ADDRESS:?EMAIL_FROM_ADDRESS is required}
+      EmailFactory__FromAddress: ${EMAIL_FROM_ADDRESS:?EMAIL_FROM_ADDRESS is required}
       # Least privilege: ONLY control-plane receives AWS SES credentials
       AWS_SES_REGION: ${AWS_SES_REGION:?AWS_SES_REGION is required}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}
@@ -65,6 +86,7 @@ services:
     image: nginx:1.27-alpine
     restart: unless-stopped
     mem_limit: 64m
+    logging: *default-logging
     ports:
       # Dedicated isolated webhook listener (attach HTTPS ALB/NLB forwarding only /api/webhooks/apify)
       - "8090:80"
@@ -75,23 +97,27 @@ services:
         condition: service_healthy
 
   job-worker:
-    image: ${IMAGE_REGISTRY:-stockemailsystem}/job-worker:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/tyler-kelly1}/stockemailsystem-job-worker:${IMAGE_TAG:-latest}
     build:
       context: ../..
       dockerfile: deploy/docker/JobWorker.Dockerfile
     restart: unless-stopped
     mem_limit: 512m
+    logging: *default-logging
     deploy:
       replicas: ${JOB_WORKER_REPLICAS:-2}
     environment:
       DOTNET_ENVIRONMENT: Production
+      DOTNET_GCHeapHardLimitPercent: "70"
+      Logging__EnableFileSink: "false"
       POSTGRES_PRODUCTION_CONNECTION_STRING: ${POSTGRES_PRODUCTION_CONNECTION_STRING:?POSTGRES_PRODUCTION_CONNECTION_STRING is required}
       JobWorker__Concurrency: ${JOB_WORKER_CONCURRENCY:-10}
       DEEPSEEK: ${DEEPSEEK:?DEEPSEEK is required}
       DATABENTO_API_KEY: ${DATABENTO_API_KEY:?DATABENTO_API_KEY is required}
       APIFY_TICKER_SENTIMENT: ${APIFY_TICKER_SENTIMENT:?APIFY_TICKER_SENTIMENT is required}
       APIFY_WEBHOOK_SECRET: ${APIFY_WEBHOOK_SECRET:?APIFY_WEBHOOK_SECRET is required}
-      WEBHOOK_INGRESS_URL: ${WEBHOOK_INGRESS_URL:?WEBHOOK_INGRESS_URL is required}
+      WEBHOOK_INGRESS_URL: ${WEBHOOK_INGRESS_URL:-}
+      EmailFactory__FromAddress: ${EMAIL_FROM_ADDRESS:?EMAIL_FROM_ADDRESS is required}
     depends_on:
       control-plane:
         condition: service_healthy

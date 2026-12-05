@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using StockEmailSystem.Domain.Abstractions;
 using StockEmailSystem.Domain.Common;
@@ -180,6 +182,47 @@ public sealed class JobFactoryAndCsrfTests
             _ => ValueTask.FromResult<object?>("PASSED"));
 
         res3.Should().Be("PASSED");
+    }
+
+    [Fact]
+    public void CsrfCookieService_EnforcesSecureByDefaultInProductionAndHonorsOptInHttpOverride()
+    {
+        // Arrange
+        var antiforgery = Substitute.For<IAntiforgery>();
+        antiforgery.GetAndStoreTokens(Arg.Any<HttpContext>())
+            .Returns(new AntiforgeryTokenSet("req-token", "cookie-token", "form-field", "X-XSRF-TOKEN"));
+
+        var prodEnv = Substitute.For<IHostEnvironment>();
+        prodEnv.EnvironmentName.Returns(Environments.Production);
+
+        // Case 1: Production default (flag omitted) -> Secure=true even on plain HTTP (fail-closed)
+        var defaultConfig = new ConfigurationBuilder().Build();
+        var defaultSvc = new CsrfCookieService(antiforgery, prodEnv, defaultConfig);
+        var httpCtxDefault = new DefaultHttpContext();
+        httpCtxDefault.Request.Scheme = "http";
+        defaultSvc.WriteTokenCookie(httpCtxDefault);
+        httpCtxDefault.Response.Headers.SetCookie.ToString().Should().Contain("XSRF-TOKEN=req-token");
+        httpCtxDefault.Response.Headers.SetCookie.ToString().Should().Contain("secure");
+
+        // Case 2: Production with explicit opt-in AllowInsecureHttpCookies=true on HTTP -> Secure=false
+        var optInConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["WebApi:AllowInsecureHttpCookies"] = "true"
+            })
+            .Build();
+        var optInSvc = new CsrfCookieService(antiforgery, prodEnv, optInConfig);
+        var httpCtxOptIn = new DefaultHttpContext();
+        httpCtxOptIn.Request.Scheme = "http";
+        optInSvc.WriteTokenCookie(httpCtxOptIn);
+        httpCtxOptIn.Response.Headers.SetCookie.ToString().Should().Contain("XSRF-TOKEN=req-token");
+        httpCtxOptIn.Response.Headers.SetCookie.ToString().Should().NotContain("secure");
+
+        // Case 3: Production with AllowInsecureHttpCookies=true on HTTPS -> still Secure=true
+        var httpsCtxOptIn = new DefaultHttpContext();
+        httpsCtxOptIn.Request.Scheme = "https";
+        optInSvc.WriteTokenCookie(httpsCtxOptIn);
+        httpsCtxOptIn.Response.Headers.SetCookie.ToString().Should().Contain("secure");
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider

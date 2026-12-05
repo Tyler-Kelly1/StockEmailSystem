@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy solution/build metadata and project files for optimal restore caching
@@ -19,6 +19,7 @@ COPY src/StockEmailSystem.WebApi/ src/StockEmailSystem.WebApi/
 RUN dotnet publish src/StockEmailSystem.WebApi/StockEmailSystem.WebApi.csproj \
     -c Release \
     -o /app/publish \
+    -p:UseAppHost=false \
     --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

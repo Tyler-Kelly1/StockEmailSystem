@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY Directory.Build.props Directory.Packages.props ./
@@ -24,6 +24,7 @@ COPY src/StockEmailSystem.ControlPlane/ src/StockEmailSystem.ControlPlane/
 RUN dotnet publish src/StockEmailSystem.ControlPlane/StockEmailSystem.ControlPlane.csproj \
     -c Release \
     -o /app/publish \
+    -p:UseAppHost=false \
     --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

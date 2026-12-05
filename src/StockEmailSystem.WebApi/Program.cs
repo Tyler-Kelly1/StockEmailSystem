@@ -24,10 +24,21 @@ try
     builder.Services.AddStockEmailSerilog(builder.Configuration, "web-api-");
 
     var isDevOrTest = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("test");
+    var allowInsecureHttpCookies = isDevOrTest
+        || builder.Configuration.GetValue("WebApi:AllowInsecureHttpCookies", false);
+
+    if (!isDevOrTest && allowInsecureHttpCookies)
+    {
+        Log.Warning(
+            "WebApi:AllowInsecureHttpCookies is enabled in {Environment}. " +
+            "Disable this flag immediately once HTTPS/TLS termination is configured.",
+            builder.Environment.EnvironmentName);
+    }
 
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 2;
         options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
     });
@@ -69,7 +80,7 @@ try
                 options.Cookie.Name = ".StockEmailSystem.Auth";
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
-                options.Cookie.SecurePolicy = isDevOrTest
+                options.Cookie.SecurePolicy = allowInsecureHttpCookies
                     ? CookieSecurePolicy.SameAsRequest
                     : CookieSecurePolicy.Always;
                 options.SlidingExpiration = true;
@@ -111,7 +122,7 @@ try
         options.Cookie.Name = ".StockEmailSystem.Antiforgery";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = isDevOrTest
+        options.Cookie.SecurePolicy = allowInsecureHttpCookies
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
     });
@@ -127,11 +138,20 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
-    if (app.Configuration.GetValue("Database:AutoMigrate", false))
+    var migrateOnly = args.Any(a => string.Equals(a, "--migrate-only", StringComparison.OrdinalIgnoreCase))
+        || app.Configuration.GetValue("Database:MigrateOnly", false);
+
+    if (migrateOnly || app.Configuration.GetValue("Database:AutoMigrate", false))
     {
         using var migrationScope = app.Services.CreateScope();
         var dbContext = migrationScope.ServiceProvider.GetRequiredService<StockEmailDbContext>();
         await dbContext.Database.MigrateAsync();
+        Log.Information("PostgreSQL EF Core migrations applied successfully.");
+
+        if (migrateOnly)
+        {
+            return;
+        }
     }
 
     if (isDevOrTest && app.Configuration.GetValue("WebApi:AutoSeedDevelopmentData", true))

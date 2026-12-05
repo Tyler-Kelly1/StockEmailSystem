@@ -17,7 +17,7 @@ public sealed class PrivateNetworkDashboardAuthorizationFilter : IDashboardAutho
 
         if (remoteIp is null)
         {
-            return true;
+            return false;
         }
 
         if (IPAddress.IsLoopback(remoteIp))
