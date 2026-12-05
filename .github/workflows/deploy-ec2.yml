@@ -9,12 +9,12 @@ on:
         default: "latest"
         type: string
       job_worker_replicas:
-        description: "Optional JobWorker replica count override (leave blank to use EC2 .env value)"
+        description: "Temporary single-deploy JobWorker replica override (leave blank to use EC2 .env; edit EC2 .env to make permanent)"
         required: false
         default: ""
         type: string
       run_backup_before_deploy:
-        description: "Run pg-backup-s3.sh before deploying (skipped automatically if Postgres is stopped)"
+        description: "Run pg-backup-s3.sh before deploying (skipped automatically if Postgres is not healthy/running)"
         required: false
         default: true
         type: boolean
@@ -29,14 +29,14 @@ permissions:
 jobs:
   deploy:
     name: Deploy to EC2 (Single-Host V3)
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
 
     steps:
-      - name: Validate workflow inputs and required secrets
+      - name: Validate branch, inputs, and required secrets
         env:
+          CURRENT_REF: ${{ github.ref }}
           INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
           INPUT_REPLICAS: ${{ inputs.job_worker_replicas }}
           EC2_HOST: ${{ secrets.EC2_HOST }}
@@ -45,7 +45,24 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ -z "${EC2_HOST}" ]]; then
+          trim() {
+            local s="${1//$'\r'/}"
+            s="${s#"${s%%[![:space:]]*}"}"
+            s="${s%"${s##*[![:space:]]}"}"
+            printf '%s' "$s"
+          }
+
+          if [[ "${CURRENT_REF}" != "refs/heads/main" ]]; then
+            echo "ERROR: Production deploy must be dispatched from 'main' (current ref: ${CURRENT_REF})." >&2
+            exit 1
+          fi
+
+          HOST_CLEAN="$(trim "${EC2_HOST}")"
+          PORT_CLEAN="$(trim "${EC2_SSH_PORT}")"
+          TAG_CLEAN="$(trim "${INPUT_IMAGE_TAG}")"
+          REPLICAS_CLEAN="$(trim "${INPUT_REPLICAS}")"
+
+          if [[ -z "${HOST_CLEAN}" ]]; then
             echo "ERROR: Required secret EC2_HOST is not set." >&2
             exit 1
           fi
@@ -55,22 +72,22 @@ jobs:
             exit 1
           fi
 
-          if [[ ! "${INPUT_IMAGE_TAG}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
-            echo "ERROR: Invalid image_tag '${INPUT_IMAGE_TAG}'. Allowed characters: letters, digits, '.', '_', '-'." >&2
+          if [[ ! "${TAG_CLEAN}" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "ERROR: Invalid image_tag '${TAG_CLEAN}'. Allowed characters: letters, digits, '.', '_', '-'." >&2
             exit 1
           fi
 
-          if [[ -n "${INPUT_REPLICAS}" && ! "${INPUT_REPLICAS}" =~ ^[1-9][0-9]?$ ]]; then
-            echo "ERROR: Invalid job_worker_replicas '${INPUT_REPLICAS}'. Must be an integer between 1 and 99." >&2
+          if [[ -n "${REPLICAS_CLEAN}" && ! "${REPLICAS_CLEAN}" =~ ^[1-9][0-9]?$ ]]; then
+            echo "ERROR: Invalid job_worker_replicas '${REPLICAS_CLEAN}'. Must be an integer between 1 and 99." >&2
             exit 1
           fi
 
-          if [[ -n "${EC2_SSH_PORT}" && ! "${EC2_SSH_PORT}" =~ ^[0-9]+$ ]]; then
-            echo "ERROR: Invalid EC2_SSH_PORT '${EC2_SSH_PORT}'." >&2
+          if [[ -n "${PORT_CLEAN}" && ! "${PORT_CLEAN}" =~ ^[0-9]+$ ]]; then
+            echo "ERROR: Invalid EC2_SSH_PORT '${PORT_CLEAN}'." >&2
             exit 1
           fi
 
-          echo "Inputs validated: image_tag=${INPUT_IMAGE_TAG}, replicas=${INPUT_REPLICAS:-<from .env>}"
+          echo "Inputs validated: ref=${CURRENT_REF}, image_tag=${TAG_CLEAN}, replicas=${REPLICAS_CLEAN:-<from .env>}"
 
       - name: Deploy latest StockEmailSystem V3 stack over SSH
         env:
@@ -86,9 +103,23 @@ jobs:
         run: |
           set -euo pipefail
 
-          SSH_USER="${EC2_USER:-ec2-user}"
-          SSH_PORT="${EC2_SSH_PORT:-22}"
-          APP_DIR="${DEPLOY_DIR:-/opt/stock-email-system}"
+          trim() {
+            local s="${1//$'\r'/}"
+            s="${s#"${s%%[![:space:]]*}"}"
+            s="${s%"${s##*[![:space:]]}"}"
+            printf '%s' "$s"
+          }
+
+          HOST_CLEAN="$(trim "${EC2_HOST}")"
+          SSH_USER="$(trim "${EC2_USER}")"
+          SSH_USER="${SSH_USER:-ec2-user}"
+          SSH_PORT="$(trim "${EC2_SSH_PORT}")"
+          SSH_PORT="${SSH_PORT:-22}"
+          APP_DIR="$(trim "${DEPLOY_DIR}")"
+          APP_DIR="${APP_DIR:-/opt/stock-email-system}"
+          TAG_CLEAN="$(trim "${INPUT_IMAGE_TAG}")"
+          REPLICAS_CLEAN="$(trim "${INPUT_REPLICAS}")"
+          REPLICAS_ARG="${REPLICAS_CLEAN:-keep}"
 
           SSH_DIR="$(mktemp -d)"
           KEY_FILE="${SSH_DIR}/deploy_key"
@@ -106,25 +137,30 @@ jobs:
           if [[ -n "${EC2_SSH_HOST_KEY}" ]]; then
             printf '%s\n' "${EC2_SSH_HOST_KEY}" | tr -d '\r' > "${KNOWN_HOSTS}"
           else
-            ssh-keyscan -T 15 -p "${SSH_PORT}" -H "${EC2_HOST}" > "${KNOWN_HOSTS}" 2>/dev/null || true
+            ssh-keyscan -T 15 -p "${SSH_PORT}" -H "${HOST_CLEAN}" > "${KNOWN_HOSTS}" 2>/dev/null || true
           fi
 
           if [[ ! -s "${KNOWN_HOSTS}" ]]; then
-            echo "ERROR: Could not retrieve SSH host key from ${EC2_HOST}:${SSH_PORT}. Verify EC2_HOST is running and port ${SSH_PORT} is reachable from GitHub Actions." >&2
+            echo "ERROR: Could not retrieve SSH host key from ${HOST_CLEAN}:${SSH_PORT}. Verify EC2_HOST is running and port ${SSH_PORT} is reachable from GitHub Actions." >&2
             exit 1
           fi
           chmod 600 "${KNOWN_HOSTS}"
 
-          echo "Connecting to ${SSH_USER}@${EC2_HOST}:${SSH_PORT} (dir: ${APP_DIR})..."
+          REMOTE_CMD="bash -s -- $(printf '%q ' "${APP_DIR}" "${TAG_CLEAN}" "${REPLICAS_ARG}" "${RUN_BACKUP}")"
+
+          echo "Connecting to ${SSH_USER}@${HOST_CLEAN}:${SSH_PORT} (dir: ${APP_DIR})..."
 
           ssh -i "${KEY_FILE}" \
               -p "${SSH_PORT}" \
               -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile="${KNOWN_HOSTS}" \
+              -o IdentitiesOnly=yes \
               -o BatchMode=yes \
               -o ConnectTimeout=20 \
-              "${SSH_USER}@${EC2_HOST}" \
-              bash -s -- "${APP_DIR}" "${INPUT_IMAGE_TAG}" "${INPUT_REPLICAS}" "${RUN_BACKUP}" <<'REMOTE_EOF'
+              -o ServerAliveInterval=30 \
+              -o ServerAliveCountMax=10 \
+              "${SSH_USER}@${HOST_CLEAN}" \
+              "${REMOTE_CMD}" <<'REMOTE_EOF'
           set -euo pipefail
 
           APP_DIR="$1"
@@ -134,27 +170,32 @@ jobs:
 
           cd "${APP_DIR}"
 
+          echo "[remote] Pulling latest deployment scripts and compose files from git..."
+          git pull --ff-only
+
           if [[ "${RUN_BACKUP}" == "true" ]]; then
-            if docker ps --format '{{.Names}}' | grep -qx 'stock_email_prod_postgres'; then
+            PG_HEALTH="$(docker inspect -f '{{.State.Health.Status}}' stock_email_prod_postgres 2>/dev/null || true)"
+            if [[ "${PG_HEALTH}" == "healthy" ]]; then
               echo "[remote] Running pre-deploy PostgreSQL S3 backup..."
-              ./deploy/ec2/pg-backup-s3.sh
+              bash ./deploy/ec2/pg-backup-s3.sh
             else
-              echo "[remote] Skipping pre-deploy backup (stock_email_prod_postgres is not running)."
+              echo "[remote] Skipping pre-deploy backup (stock_email_prod_postgres health='${PG_HEALTH:-not-running}')."
             fi
           fi
 
           export IMAGE_TAG="${DEPLOY_IMAGE_TAG}"
-          if [[ -n "${DEPLOY_REPLICAS}" ]]; then
+          if [[ "${DEPLOY_REPLICAS}" != "keep" && -n "${DEPLOY_REPLICAS}" ]]; then
             export JOB_WORKER_REPLICAS="${DEPLOY_REPLICAS}"
+            echo "[remote] NOTE: Temporarily overriding JOB_WORKER_REPLICAS=${JOB_WORKER_REPLICAS} for this deploy (update .env to persist)."
           fi
 
           echo "[remote] Running deploy-single.sh (IMAGE_TAG=${IMAGE_TAG}, JOB_WORKER_REPLICAS=${JOB_WORKER_REPLICAS:-<from .env>})..."
-          ./deploy/ec2/deploy-single.sh
+          bash ./deploy/ec2/deploy-single.sh
 
           echo "[remote] Running post-deploy health verification..."
-          curl -fsS http://127.0.0.1/api/health
+          curl -fsS --max-time 10 --retry 10 --retry-delay 2 --retry-all-errors http://127.0.0.1/api/health
           echo ""
-          curl -fsS http://127.0.0.1:5100/health
+          curl -fsS --max-time 10 --retry 10 --retry-delay 2 --retry-all-errors http://127.0.0.1:5100/health
           echo ""
           echo "[remote] Post-deploy health checks passed!"
           REMOTE_EOF

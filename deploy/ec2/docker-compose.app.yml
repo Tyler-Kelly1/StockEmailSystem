@@ -46,6 +46,12 @@ services:
     depends_on:
       web-api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/index.html >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
   control-plane:
     image: ${IMAGE_REGISTRY:-ghcr.io/tyler-kelly1}/stockemailsystem-control-plane:${IMAGE_TAG:-latest}
